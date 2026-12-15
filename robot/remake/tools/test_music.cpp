@@ -276,7 +276,14 @@ struct Rule {
     int held = 0, lost = 0;
     double next = 0;               // the overflow after the last tick
 };
-Rule tickRule(const SongTicks& song, int count0, double initTime, size_t n) {
+// The tick rule (notes-music.md section 8.1) with the calibration windows `holds` (capture times).
+using Holds = std::vector<std::pair<double, double>>;
+Holds captureHolds() {
+    Holds h;
+    for (const auto& w : kHolds) h.emplace_back(w[0], w[1]);
+    return h;
+}
+Rule tickRule(const SongTicks& song, int count0, double initTime, size_t n, const Holds& holds) {
     Rule r;
     int reg = count0;
     double next = initTime + (256 - reg) * 320e-6;
@@ -284,8 +291,8 @@ Rule tickRule(const SongTicks& song, int count0, double initTime, size_t n) {
         const double t = next;
         next += (256 - reg) * 320e-6;
         double s = t;
-        for (const auto& h : kHolds)
-            if (t >= h[0] && t < h[1]) s = h[1];
+        for (const auto& h : holds)
+            if (t >= h.first && t < h.second) s = h.second;
         r.held += s > t;
         for (; next <= s; r.lost++) next += (256 - reg) * 320e-6;
         reg = song.count[r.tick.size()];
@@ -485,7 +492,7 @@ int main(int argc, char** argv) {
 
     // ---- 3. the tick-time rule against the capture, schedule.cpp against the rule ----
     const size_t nTicks = capTick.empty() ? size_t(modplay::kCaptureTicks) : capTick.size();
-    const Rule rule = tickRule(song, count0, kInitTime, nTicks);
+    const Rule rule = tickRule(song, count0, kInitTime, nTicks, captureHolds());
     // how long each player tick's handler runs after it is served (it waits for the ramp IRQs of the tick's new
     // notes): from the capture-schedule run, for buildSchedule
     std::vector<double> busy;
@@ -586,47 +593,68 @@ int main(int argc, char** argv) {
     const double shift = kInitTime - ms.initTime;   // schedule.cpp's program time + shift = capture time
     bool schedLikeRule = false;
     if (haveSched) {
-        const size_t n = std::min(ms.tickTime.size(), rule.tick.size());
+        // (a) schedule.cpp serves the ticks by the rule, on its own calibration windows
+        Holds own;
+        for (const auto& h : sched.holds) own.emplace_back(h.first + shift, h.second + shift);
+        const Rule mine = tickRule(song, count0, kInitTime, std::min(ms.tickTime.size(), song.count.size()), own);
         size_t over = 0;
         double maxd = 0;
         long first = -1;
-        std::string runs;  // the stretches of ticks off the rule's times (player tick = interrupt number)
-        size_t nruns = 0, runStart = 0;
+        const size_t n = std::min(ms.tickTime.size(), mine.tick.size());
         for (size_t j = 0; j < n; j++) {
-            const double sd = ms.tickTime[j] + shift - rule.tick[j], d = std::fabs(sd);
-            if (d > 0.2e-3) {
-                if (over++ == 0) first = long(j);
-                if (j == 0 || std::fabs(ms.tickTime[j - 1] + shift - rule.tick[j - 1]) <= 0.2e-3) runStart = j;
-                if (j + 1 == n || std::fabs(ms.tickTime[j + 1] + shift - rule.tick[j + 1]) <= 0.2e-3) {
-                    if (nruns++ < 12)
-                        runs += fmt(" ticks %zu..%zu (%+.3f ms at the first: %.6f vs %.6f s);", runStart + 1, j + 1,
-                                    (ms.tickTime[runStart] + shift - rule.tick[runStart]) * 1e3,
-                                    ms.tickTime[runStart] + shift, rule.tick[runStart]);
-                }
-            } else {
-                maxd = std::max(maxd, d);
-            }
+            const double d = std::fabs(ms.tickTime[j] + shift - mine.tick[j]);
+            if (d > 1e-6 && over++ == 0) first = long(j);
+            maxd = std::max(maxd, d);
         }
-        schedLikeRule = n > 0 && over == 0;
-        report(schedLikeRule && ms.tickTime.size() >= rule.tick.size(), "schedule",
+        schedLikeRule = n > 0 && over == 0 && ms.tickTime.size() >= rule.tick.size();
+        report(schedLikeRule, "schedule",
                fmt("schedule.cpp: GUS init at its program time %.6f s (capture %.6f: its times + %.6f s are compared), "
-                   "%zu tick times (rule: %zu): %zu within %.3f ms of the rule's, %zu over 0.2 ms (first: tick %ld, "
-                   "%.6f vs %.6f s); stop at %.6f s (refresh %d)",
-                   ms.initTime, kInitTime, shift, ms.tickTime.size(), rule.tick.size(), n - over, maxd * 1e3, over,
-                   first, first >= 0 ? ms.tickTime[size_t(first)] + shift : 0.0,
-                   first >= 0 ? rule.tick[size_t(first)] : 0.0, ms.stopTime + shift, sched.exitRefresh),
+                   "%zu tick times (the intro plays %zu) against the tick rule on schedule.cpp's own calibration "
+                   "windows: %zu differ by more than 1 us (first: tick %ld), max %.6f ms; %d held, %d lost; stop at "
+                   "%.6f s (refresh %d)",
+                   ms.initTime, kInitTime, shift, ms.tickTime.size(), rule.tick.size(), over, first, maxd * 1e3,
+                   mine.held, mine.lost, ms.stopTime + shift, sched.exitRefresh),
                true);
-        if (nruns) std::printf("          %zu stretches off the rule (capture times):%s\n", nruns, runs.c_str());
+        // (b) its windows and part changes against the capture's: the same up to the greetings; after them the
+        // capture's music runs a tick behind (the emulator lost overflow 6460 at the greetings' calibration), so the
+        // parts change up to two refreshes earlier in schedule.cpp, on a PC's timing
+        constexpr int kCapEnter[] = {211, 4168, 5933, 7594, 9456, 11217, 12074};
+        constexpr int kCapEnd = 14857;
+        std::string wl;
+        bool winOk = sched.holds.size() == std::size(kHolds), partsOk = sched.parts.size() == std::size(kCapEnter);
+        for (size_t i = 0; i < std::min(sched.holds.size(), std::size(kHolds)); i++) {
+            const double d0 = sched.holds[i].first + shift - kHolds[i][0], d1 = sched.holds[i].second + shift - kHolds[i][1];
+            wl += fmt(" %+.3f/%+.3f", d0 * 1e3, d1 * 1e3);
+            if (i < 4) winOk &= std::fabs(d0) < 10e-6 && std::fabs(d1) < 10e-6;
+        }
+        std::string pl;
+        for (size_t i = 0; i < std::min(sched.parts.size(), std::size(kCapEnter)); i++) {
+            const int d = sched.parts[i].enter - kCapEnter[i];
+            pl += fmt(" %d(%+d)", sched.parts[i].enter, d);
+            partsOk &= i < 4 ? d == 0 : d <= 0 && d >= -2;
+        }
+        const int de = sched.exitRefresh - kCapEnd;   // the refresh of the last part's exit test (main stops the music)
+        partsOk &= de <= 0 && de >= -2;
+        report(winOk && partsOk, "schedule parts",
+               fmt("schedule.cpp's calibration windows against the capture's (start/end, ms):%s; parts entered in "
+                   "refreshes%s, end %d (%+d) (the same as the capture's up to the greetings, at most 2 earlier after "
+                   "them: the capture's two lost overflows)",
+                   wl.c_str(), pl.c_str(), sched.exitRefresh, de),
+               true);
+        // (c) the master volume: the same steps; the fade in at the capture's times, the fade out (from order 0x3f,
+        // two ticks earlier on a PC) within 2 refreshes
         size_t same = 0;
-        double maxt = 0;
+        double maxIn = 0, maxOut = 0;
         for (size_t k = 0; k < std::min(ms.master.size(), hw.master.size()); k++) {
             same += ms.master[k].second == hw.master[k].second;
-            maxt = std::max(maxt, std::fabs(ms.master[k].first + shift - hw.master[k].first));
+            const double d = std::fabs(ms.master[k].first + shift - hw.master[k].first);
+            (k < 63 ? maxIn : maxOut) = std::max(k < 63 ? maxIn : maxOut, d);
         }
-        report(ms.master.size() == hw.master.size() && same == hw.master.size() && maxt < 0.2e-3, "schedule fade",
+        report(ms.master.size() == hw.master.size() && same == hw.master.size() && maxIn < 0.2e-3 && maxOut < 0.034,
+               "schedule fade",
                fmt("schedule.cpp: %zu master volume steps (the callbacks at the capture's refreshes on the rule's tick "
-                   "times: %zu), %zu with the same value, times within %.3f ms",
-                   ms.master.size(), hw.master.size(), same, maxt * 1e3),
+                   "times: %zu), %zu with the same value; the fade in within %.3f ms, the fade out within %.3f ms",
+                   ms.master.size(), hw.master.size(), same, maxIn * 1e3, maxOut * 1e3),
                true);
     }
 
@@ -664,14 +692,21 @@ int main(int argc, char** argv) {
         }
         if (!mine.empty()) {
             const size_t n = std::min(mine.size(), hwLog.size());
-            size_t i = 0;
-            while (i < n && noTime(mine[i]) == noTime(hwLog[i])) i++;
+            size_t diff = 0, other = 0;
+            std::string list;
+            for (size_t i = 0; i < n; i++) {
+                if (noTime(mine[i]) == noTime(hwLog[i])) continue;
+                diff++;
+                const bool vol = mine[i].find(" r09 ") != std::string::npos && hwLog[i].find(" r09 ") != std::string::npos;
+                other += !vol;
+                if (!vol && other <= 4) list += fmt(" line %zu: '%s' vs '%s';", i + 2, mine[i].c_str(), hwLog[i].c_str());
+            }
             // (the stop may come at another time: the comparison ends at the shorter log)
-            report(i == n && r.early == 0, "schedule player",
-                   fmt("the player on schedule.cpp's schedule: %zu lines, on the rule's %zu; first difference but for "
-                       "the irq times at line %zu: '%s' vs '%s'; %d interrupts before their event",
-                       mine.size(), hwLog.size(), i + 2, i < mine.size() ? mine[i].c_str() : "-",
-                       i < hwLog.size() ? hwLog[i].c_str() : "-", r.early),
+            report(other == 0 && r.early == 0, "schedule player",
+                   fmt("the player on schedule.cpp's schedule: %zu lines, on the rule's %zu; %zu differ but for the irq "
+                       "times, %zu of them not volume writes (the master volume of the fade out, which starts earlier "
+                       "on a PC);%s %d interrupts before their event",
+                       mine.size(), hwLog.size(), diff, other, list.c_str(), r.early),
                    true);
         }
     }

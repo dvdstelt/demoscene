@@ -24,6 +24,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "music.h"
@@ -66,6 +67,8 @@ struct IntroSchedule {
     std::vector<PartSchedule> parts;
     RecordClock clock;
     int exitRefresh = 0;   // the refresh in which the intro stops the music and sets text mode
+    // The parts' timer calibrations (program time): interrupts off from `first` to `second`, part by part.
+    std::vector<std::pair<double, double>> holds;
     // The music position (order * 64 + row) at program time t (-1 before the first tick).
     int positionAtTime(double t) const;
     // The record shown at program time t (record k is scanned out during refresh k + 1) and the program time at

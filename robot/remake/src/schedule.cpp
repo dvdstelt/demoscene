@@ -187,6 +187,7 @@ IntroSchedule buildSchedule(const RobotExe& exe, const SongTicks& song, const st
         int r1 = rule.setupLine < retrace ? si : si + 1;
         double a = clk.at(si, rule.setupLine), b = clk.at(r1 + 1, retrace + 2.0);
         ticks.windows.push_back({a, b});
+        s.holds.emplace_back(a, b);
         p.first = r1 + 2;
 
         // the callbacks and the exit
