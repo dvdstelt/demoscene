@@ -35,6 +35,8 @@ code, graphics, music, samples, vocals and text, are the work and property of th
 - **Contrast** by Oxygene (Saturne Party '96, 1996; final version 1996): code Oxbab, 3D graphics Spiral and Mon,
   soundtrack Clawz of Impact. It uses the MIDAS Sound System by Sahara Surfers and DOS/4GW by Rational Systems
   (Tenberry Software).
+- **You Am I You Am The Robot** by Orange (The Gathering '96, 1996): code and music dune, graphics der piipo,
+  project management lemming. It uses PMODE by Tran and the module player of The Sea Robot of Love.
 
 The remakes read the original files at run time, from the original release in `<demo>/original/` (in a download: the `original` folder next to the program). The source code
 here is a re-implementation written from an analysis of the originals. Data such as images, music, meshes, tables
