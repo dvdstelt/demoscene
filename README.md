@@ -32,6 +32,8 @@ meets clone, 320×200 in true colour).
 | ![Inside remake](docs/images/inside.jpg) | ![Reve remake](docs/images/reve.jpg) | ![The Sea Robot of Love remake](docs/images/okean.jpg) |
 | **[Vivid Experiment](vividexp/) by Doomsday** | **[Contrast](contrast/) by Oxygene** | **[You Am I You Am The Robot](robot/) by Orange** |
 | ![Vivid Experiment remake](docs/images/vividexp.jpg) | ![Contrast remake](docs/images/contrast.jpg) | ![You Am I You Am The Robot remake](docs/images/robot.jpg) |
+| **[Hyperventilation](hyper/) by Byterapers Inc** | | |
+| ![Hyperventilation remake](docs/images/hyper.jpg) | | |
 
 ## The demos
 
