@@ -23,7 +23,8 @@
 //   - the 64-step fades are continuous: from black to the table's last step (63/64 of the palette per 8-bit
 //     component, floored, as 0x10f64 computes it), which A is held at, and back;
 //   - the dissolves (one order level per refresh, through sorted pixel lists) are thresholds of the bilinearly
-//     filtered order maps at a continuous level, with an edge one grey level (or one output pixel) wide;
+//     filtered order maps at a continuous level, with an edge one grey level (or one output pixel) wide; by default
+//     the maps' 4x upscales (art/tex_fond7.png, tex_fond3.png), so the edges follow smooth contours;
 //   - greets.gif and final.gif are drawn as sharp-edged texels filtered in colour (each tap through the palette),
 //     greets.gif's index 0 transparent; with a redraw (art/greets.png, art/final.png) the redraw instead, under the
 //     fades as a scale of its colours (greets.gif's alpha is its transparency).
@@ -227,6 +228,8 @@ public:
         c.pictures->indices(finalName_);
         fond7_ = orderMap(contrast::loadPicture(x, x.cstr(kFond7Gif)));
         fond3_ = orderMap(contrast::loadPicture(x, x.cstr(kFond3Gif)));
+        fond7Up_ = c.pictures->upscaleTex(PictureStore::artName(x.cstr(kFond7Gif)), false);
+        fond3Up_ = c.pictures->upscaleTex(PictureStore::artName(x.cstr(kFond3Gif)), false);
 
         const std::string head = std::string(contrast::kIndexedGLSL) + kHelpersGLSL;
         if (!ballsShader_.build(kFullscreenVS, head + kBallsFS, "metaballs A") ||
@@ -298,9 +301,9 @@ private:
         gl::ActiveTexture(GL_TEXTURE2);
         gl::BindTexture(GL_TEXTURE_2D, art ? art->id : 0);
         pictureShader_.set("art", 2);
-        fond7_.bind(3);
+        (fond7Up_ ? *fond7Up_ : fond7_).bind(3);
         pictureShader_.set("fond7", 3);
-        fond3_.bind(4);
+        (fond3Up_ ? *fond3Up_ : fond3_).bind(4);
         pictureShader_.set("fond3", 4);
         drawFullscreen();
     }
@@ -310,6 +313,8 @@ private:
     std::array<float, 4> field_{};
     float inner_ = 0;
     Texture greetsPal_, finalPal_, fond7_, fond3_;
+    const Texture* fond7Up_ = nullptr;   // the order maps' upscales (nullptr: none, or --original-art)
+    const Texture* fond3Up_ = nullptr;
     Shader ballsShader_, pictureShader_;
 };
 

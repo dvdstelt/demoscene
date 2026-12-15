@@ -500,6 +500,7 @@ void Renderer3D::init(Ctx& c, const Model3D& m, const Pal8& pal) {
     std::vector<uint16_t> texels;
     layer_.assign(m.mats.size(), -1);
     flat_.assign(m.mats.size(), Vec3());
+    std::vector<std::string> names;   // per layer: its texture file
     for (size_t i = 0; i < m.mats.size(); i++) {
         const Model3D::Material& mt = m.mats[i];
         int e = mt.flat;
@@ -513,6 +514,7 @@ void Renderer3D::init(Ctx& c, const Model3D& m, const Pal8& pal) {
             int l = int(layers.size());
             layers[mt.texture] = l;
             layer_[i] = l;
+            names.push_back(mt.texture);
             texels.resize(size_t(l + 1) * 256 * 256 * 4);
             uint16_t* d = &texels[size_t(l) * 256 * 256 * 4];
             for (int y = 0; y < 256; y++)
@@ -527,10 +529,28 @@ void Renderer3D::init(Ctx& c, const Model3D& m, const Pal8& pal) {
     }
     int n = std::max(1, int(layers.size()));
     texels.resize(size_t(n) * 256 * 256 * 4, 0);
+    // the textures' upscales (the texture coordinates are the same fractions of the texture), when every layer has
+    // one of 1024 x 1024
+    std::vector<const PictureStore::Upscale*> ups;
+    for (const std::string& name : names) {
+        const PictureStore::Upscale* u = c.pictures->upscale(PictureStore::artName(name));
+        if (!u || u->isLevel() || u->w != 1024 || u->h != 1024) {
+            ups.clear();
+            break;
+        }
+        ups.push_back(u);
+    }
     gl::GenTextures(1, &tex_);
     gl::BindTexture(GL_TEXTURE_2D_ARRAY, tex_);
     gl::PixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    gl::TexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA16, 256, 256, n, 0, GL_RGBA, GL_UNSIGNED_SHORT, texels.data());
+    if (!ups.empty()) {
+        gl::TexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 1024, 1024, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        for (size_t l = 0; l < ups.size(); l++)
+            gl::TexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, GLint(l), 1024, 1024, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                              ups[l]->rgba.data());
+    } else {
+        gl::TexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA16, 256, 256, n, 0, GL_RGBA, GL_UNSIGNED_SHORT, texels.data());
+    }
     gl::GenerateMipmap(GL_TEXTURE_2D_ARRAY);
     gl::TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     gl::TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

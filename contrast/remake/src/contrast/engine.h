@@ -14,7 +14,8 @@
 //    y' = 512/596 y, i.e. 219.92 y / z), drawn with subpixel precision, 4x MSAA and a near plane at z = 16 instead of
 //    whole pixels and the clamp of z at 64 (the faces that cross the camera plane are not drawn stretched); column 319
 //    is drawn;
-//  - textures read perspective-correct and filtered in colour (each texel's palette colour, bilinear with mipmaps),
+//  - textures read perspective-correct and filtered in colour (each texel's palette colour, bilinear with mipmaps; by
+//    default their 4x upscales, art/tex_<name>.jpg, which keep every texel where it is),
 //    with texel centres where the original's walkers start (u + 1/2 at a vertex); Draw::affine maps them linearly
 //    in screen space as the original does, which shows other texels on large faces near the camera;
 //  - the Gouraud shade continuous: brightness clamp(32 cos a + 18, 2, 33) / 34 of the texel's colour, cos a

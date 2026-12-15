@@ -20,7 +20,13 @@
 //    Lx, Ly continuous and the bump bytes b0, b1 from the filtered height field (bump2's palette luminance) with the
 //    original's 4-texel differences and sine weights; no pairwise swap of the light columns, no carry of the light
 //    column into the light row, and the horizontal difference wraps within its row;
-//  - the motion is blended between refreshes and the fades are continuous.
+//  - the motion is blended between refreshes and the fades are continuous;
+//  - by default the 4x upscales add their detail (art/tex_bump2.jpg, tex_bumpecla.png; art/README.md): the height
+//    field is the upscale's luminance and the light its continuous level; the colour is still computed from bump2's
+//    indices through cpalcred and the palette, plus G (U - O), where U - O is the upscale minus bump2's own colours
+//    with the same taps, and G the colour gain that cpalcred and the record's palette give a change of bump2's own
+//    colour at the light level: the least-squares linear fit of palette[cpalcred[level][i]] to bump2's colour i over
+//    the texture's texels, per level and per record.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -62,6 +68,10 @@ uniform vec2 uDir;           // cos, sin of the plane's angle
 uniform vec2 uCentre;        // (P, Q): the bottom row's centre (texels)
 uniform vec2 uLxy;           // Lx, Ly: the light picture's offset
 uniform float uPx;           // VGA units per output pixel
+uniform int uDetail;         // 1: add the upscale's detail
+uniform sampler2D uUp;       // bump2's upscale, in its own 8-bit colours / 255
+uniform sampler2D uOwn;      // bump2's own 8-bit colours / 255
+uniform sampler2D uGain;     // 3 x 64: per light level the rows of the colour gain G
 // z per row: 0x780000 at the bottom, 0x7530 less per row (16.16). The original divides by its integer part; the
 // remake's z runs through the middle of those integer bands (half a unit below), so that the scale and the rows'
 // drift keep the original's (drift within 0.2 texels of it, scale within the bands' steps).
@@ -104,6 +114,15 @@ void main() {
     vec3 c01 = lit(idxAt(uBump, i0 + ivec2(0, 1)), l0, l1, lf);
     vec3 c11 = lit(idxAt(uBump, i0 + ivec2(1, 1)), l0, l1, lf);
     vec3 c = mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+    if (uDetail == 1) {
+        vec3 o00 = palColor(uOwn, idxAt(uBump, i0)), o10 = palColor(uOwn, idxAt(uBump, i0 + ivec2(1, 0)));
+        vec3 o01 = palColor(uOwn, idxAt(uBump, i0 + ivec2(0, 1))), o11 = palColor(uOwn, idxAt(uBump, i0 + ivec2(1, 1)));
+        vec3 d = texture(uUp, T / 256.0).rgb - mix(mix(o00, o10, f.x), mix(o01, o11, f.x), f.y);
+        vec3 g = vec3(0.0);
+        for (int j = 0; j < 3; j++)
+            g[j] = dot(mix(texelFetch(uGain, ivec2(j, l0), 0).rgb, texelFetch(uGain, ivec2(j, l1), 0).rgb, lf), d);
+        c = max(c + g, 0.0);
+    }
     float cover = clamp(min(p.x - 32.0, 288.0 - p.x) / uPx + 0.5, 0.0, 1.0);   // x 32..287
     o = vec4(c * cover, 1.0);
 }
@@ -116,6 +135,8 @@ public:
         light_.destroy();
         bump_.destroy();
         cpal_.destroy();
+        own_.destroy();
+        gain_.destroy();
     }
 
     void init(Ctx& c) override {
@@ -138,19 +159,58 @@ public:
         const contrast::Indexed& bump = c.pictures->indexed(c.exe->cstr(kBumpName));
         const contrast::Indexed& light = c.pictures->indexed(c.exe->cstr(kLightName));
 
-        // the height field: the luminance of bump2's own colours (8-bit components), in the bump table's units
-        std::vector<float> h(bump.px.size()), l(light.px.size());
-        for (size_t i = 0; i < bump.px.size(); i++) {
-            const size_t e = size_t(bump.px[i]) * 3;
-            const int r = bump.pal[e], g = bump.pal[e + 1], b = bump.pal[e + 2];
-            h[i] = float(r * r + g * g + b * b) / 768.0f;
+        // the height field: the luminance of bump2's own colours (8-bit components), in the bump table's units; from
+        // the upscale (in the same 8-bit colours) when there is one
+        const std::string bumpArt = PictureStore::artName(c.exe->cstr(kBumpName));
+        const std::string lightArt = PictureStore::artName(c.exe->cstr(kLightName));
+        const PictureStore::Upscale* upBump = c.pictures->upscale(bumpArt);
+        const PictureStore::Upscale* upLight = c.pictures->upscale(lightArt);
+        if (upBump && upBump->isLevel()) upBump = nullptr;
+        if (upLight && !upLight->isLevel()) upLight = nullptr;
+        auto lum = [](float r, float g, float b) { return (r * r + g * g + b * b) / 768.0f; };
+        if (upBump) {
+            std::vector<float> h(size_t(upBump->w) * size_t(upBump->h));
+            for (size_t i = 0; i < h.size(); i++)
+                h[i] = lum(upBump->rgba[i * 4], upBump->rgba[i * 4 + 1], upBump->rgba[i * 4 + 2]);
+            height_.createRaw(upBump->w, upBump->h, GL_R32F, GL_RED, GL_FLOAT, h.data(), true, true, true);
+        } else {
+            std::vector<float> h(bump.px.size());
+            for (size_t i = 0; i < bump.px.size(); i++) {
+                const size_t e = size_t(bump.px[i]) * 3;
+                h[i] = lum(bump.pal[e], bump.pal[e + 1], bump.pal[e + 2]);
+            }
+            height_.createRaw(bump.w, bump.h, GL_R32F, GL_RED, GL_FLOAT, h.data(), true, true, false);
         }
-        for (size_t i = 0; i < light.px.size(); i++) l[i] = float(light.px[i]);
-        height_.createRaw(bump.w, bump.h, GL_R32F, GL_RED, GL_FLOAT, h.data(), true, true, false);
-        light_.createRaw(light.w, light.h, GL_R32F, GL_RED, GL_FLOAT, l.data(), true, true, false);
+        if (upLight) {
+            light_.createRaw(upLight->w, upLight->h, GL_R32F, GL_RED, GL_FLOAT, upLight->level.data(), true, true, true);
+        } else {
+            std::vector<float> l(light.px.begin(), light.px.end());
+            light_.createRaw(light.w, light.h, GL_R32F, GL_RED, GL_FLOAT, l.data(), true, true, false);
+        }
         bump_ = contrast::uploadIndices(bump);
         std::span<const uint8_t> cp = c.exe->file(c.exe->cstr(kCpalName));
         cpal_ = contrast::uploadIndices(cp.first(size_t(256 * kLightLevels)), 256, kLightLevels);
+        std::copy_n(cp.begin(), cpalIdx_.size(), cpalIdx_.begin());
+
+        // the colour detail: the upscale, bump2's own colours, and the normal matrix of the gain's fit (each index's
+        // own colour and 1, weighted by how many texels have it)
+        if (upBump) {
+            up_ = c.pictures->upscaleTex(bumpArt, true);
+            contrast::Palette own;
+            for (size_t i = 0; i < 256; i++)
+                own[i] = Vec3(bump.pal[i * 3] / 255.0f, bump.pal[i * 3 + 1] / 255.0f, bump.pal[i * 3 + 2] / 255.0f);
+            own_ = contrast::uploadPalette(own);
+            for (uint8_t v : bump.px) count_[v]++;
+            std::array<std::array<double, 4>, 4> a{};
+            for (size_t i = 0; i < 256; i++) {
+                x_[i] = {own[i].x, own[i].y, own[i].z, 1.0};
+                for (int r = 0; r < 4; r++)
+                    for (int s = 0; s < 4; s++) a[size_t(r)][size_t(s)] += count_[i] * x_[i][size_t(r)] * x_[i][size_t(s)];
+            }
+            ainv_ = invert4(a);
+            std::vector<float> zero(size_t(3 * kLightLevels) * 4, 0.0f);
+            gain_.createRaw(3, kLightLevels, GL_RGBA32F, GL_RGBA, GL_FLOAT, zero.data(), false, false, false);
+        }
 
         pal_[0] = contrast::toColours(bump.pal);
         for (int i = 0; i < 3; i++) pal_[size_t(i + 1)] = contrast::toColours(contrast::loadPal(*c.exe, c.exe->cstr(kPalNames[i])));
@@ -161,7 +221,9 @@ public:
         // the loop shows the back buffer the init cleared
         const double d = r - 1;
         if (d < first_) return;
-        c.setPalette(paletteAt(r));
+        const contrast::Palette pal = paletteAt(r);
+        c.setPalette(pal);
+        if (up_) updateGain(pal);
 
         // the per-refresh state of the frame drawn in iteration d (0x12e8c: A + 3, Q + 0x8000, P + 0x4000, B1 + 14,
         // B2 + 18 per refresh; P and Q start at 0x800000, left by part 1)
@@ -191,6 +253,15 @@ public:
         shader_.set("uCentre", float(P), float(Q));
         shader_.set("uLxy", float(std::fmod(lx, 256.0)), float(std::fmod(ly, 256.0)));
         shader_.set("uPx", 320.0f / float(c.w));
+        shader_.set("uDetail", up_ ? 1 : 0);
+        if (up_) {
+            up_->bind(5);
+            own_.bind(6);
+            gain_.bind(7);
+            shader_.set("uUp", 5);
+            shader_.set("uOwn", 6);
+            shader_.set("uGain", 7);
+        }
         drawFullscreen();
 
         // the name of the stage (shown from the iteration that sees the stage's sync edge until the one that sees
@@ -205,6 +276,60 @@ public:
     }
 
 private:
+    // The colour gain G per light level l: the least-squares fit pal[cpalcred[l][i]] ~ G own[i] + o over bump2's
+    // texels, uploaded as the three rows of G.
+    void updateGain(const contrast::Palette& pal) {
+        std::vector<float> rows(size_t(3 * kLightLevels) * 4, 0.0f);
+        for (int l = 0; l < kLightLevels; l++) {
+            std::array<std::array<double, 3>, 4> b{};   // X^T W Y
+            for (size_t i = 0; i < 256; i++) {
+                if (!count_[i]) continue;
+                const Vec3& y = pal[cpalIdx_[size_t(l) * 256 + i]];
+                for (int r = 0; r < 4; r++) {
+                    const double w = count_[i] * x_[i][size_t(r)];
+                    b[size_t(r)][0] += w * y.x;
+                    b[size_t(r)][1] += w * y.y;
+                    b[size_t(r)][2] += w * y.z;
+                }
+            }
+            for (int j = 0; j < 3; j++)           // row j of G: the output channel j's weights of own r, g, b
+                for (int k = 0; k < 3; k++) {
+                    double g = 0;
+                    for (int r = 0; r < 4; r++) g += ainv_[size_t(k)][size_t(r)] * b[size_t(r)][size_t(j)];
+                    rows[(size_t(l) * 3 + size_t(j)) * 4 + size_t(k)] = float(g);
+                }
+        }
+        gl::BindTexture(GL_TEXTURE_2D, gain_.id);
+        gl::TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 3, kLightLevels, GL_RGBA, GL_FLOAT, rows.data());
+    }
+
+    static std::array<std::array<double, 4>, 4> invert4(std::array<std::array<double, 4>, 4> a) {
+        std::array<std::array<double, 4>, 4> inv{};
+        for (int i = 0; i < 4; i++) inv[size_t(i)][size_t(i)] = 1;
+        for (int col = 0; col < 4; col++) {   // Gauss-Jordan with partial pivoting
+            int piv = col;
+            for (int r = col + 1; r < 4; r++)
+                if (std::abs(a[size_t(r)][size_t(col)]) > std::abs(a[size_t(piv)][size_t(col)])) piv = r;
+            std::swap(a[size_t(col)], a[size_t(piv)]);
+            std::swap(inv[size_t(col)], inv[size_t(piv)]);
+            const double d = a[size_t(col)][size_t(col)];
+            if (std::abs(d) < 1e-12) return {};
+            for (int s = 0; s < 4; s++) {
+                a[size_t(col)][size_t(s)] /= d;
+                inv[size_t(col)][size_t(s)] /= d;
+            }
+            for (int r = 0; r < 4; r++) {
+                if (r == col) continue;
+                const double f = a[size_t(r)][size_t(col)];
+                for (int s = 0; s < 4; s++) {
+                    a[size_t(r)][size_t(s)] -= f * a[size_t(col)][size_t(s)];
+                    inv[size_t(r)][size_t(s)] -= f * inv[size_t(col)][size_t(s)];
+                }
+            }
+        }
+        return inv;
+    }
+
     int changesUpTo(double k) const {
         return int(std::upper_bound(changes_.begin(), changes_.end(), k) - changes_.begin());
     }
@@ -240,6 +365,12 @@ private:
     intro::Lettering* lettering_ = nullptr;
     Shader shader_;
     Texture height_, light_, bump_, cpal_;
+    const Texture* up_ = nullptr;            // bump2's upscale (nullptr: none, or --original-art)
+    Texture own_, gain_;                     // bump2's own colours; the gain G per light level
+    std::array<uint8_t, 256 * kLightLevels> cpalIdx_{};
+    std::array<double, 256> count_{};        // texels per index of bump2
+    std::array<std::array<double, 4>, 256> x_{};   // own colour, 1
+    std::array<std::array<double, 4>, 4> ainv_{};
     std::array<contrast::Palette, 4> pal_;   // bump2.gif's own, bump3.bin, bump4.bin, bump5.bin
     std::array<std::string, 4> names_;
     double first_ = 0, angle0_ = 0;

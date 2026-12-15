@@ -17,6 +17,8 @@
 //    for two screen rows, and keeps 8 fraction bits of the Y step);
 //  - the texture is read filtered in colour (textdeb5.gif's indices through the stage palette, then blended, with
 //    mipmaps where the tunnel's eye packs many texels into one pixel), at the fractional offsets U / 256 and V / 256;
+//    or, by default, its 4x upscale through the stage palette (art/tex_textdeb5*.jpg, one per palette: the stage
+//    palettes recolour each entry on its own, so the detail cannot be carried from one palette to another);
 //  - no 16-bit carry of the column into the row at the texture's seam, and no 1/65536 carry of Y into X;
 //  - the angle, U and V are blended between refreshes, and the fades are continuous (brightness c / 128 for the
 //    counter c instead of 64 steps of 2 refreshes).
@@ -87,6 +89,9 @@ public:
         for (Texture& t : textures_) t.destroy();
     }
 
+    // The texture of a palette: the upscale through it, else the original's indices through it.
+    const Texture& texture(size_t k) const { return upscales_[k] ? *upscales_[k] : textures_[k]; }
+
     void init(Ctx& c) override {
         timing_ = &c.shared<intro::TwirlTiming>();
         lettering_ = &c.shared<intro::Lettering>();
@@ -121,6 +126,9 @@ public:
                 it = made.emplace(name, textures_.size()).first;
                 textures_.push_back(t);
                 palettes_.push_back(pal);
+                const std::string up = PictureStore::artName(texFile) +
+                                       (name == kTextureName ? "" : "_" + PictureStore::artName(file));
+                upscales_.push_back(c.pictures->upscaleTex(up, true));
             }
             stageTex_[size_t(s)] = it->second;
         }
@@ -147,7 +155,7 @@ public:
 
         setBlend(Blend::None);
         shader_.use();
-        textures_[stageTex_[size_t(palStage)]].bind(0);
+        texture(stageTex_[size_t(palStage)]).bind(0);
         shader_.set("uTex", 0);
         shader_.set("uCS", float(scale * std::cos(a)), float(scale * std::sin(a)));
         shader_.set("uOff", float(st.U), float(st.V));
@@ -169,6 +177,7 @@ private:
     intro::Lettering* lettering_ = nullptr;
     Shader shader_;
     std::vector<Texture> textures_;
+    std::vector<const Texture*> upscales_;   // per palette: its upscale, or nullptr
     std::vector<contrast::Palette> palettes_;
     std::array<size_t, 10> stageTex_{};
     std::array<std::pair<int, int>, 9> logoSize_{};

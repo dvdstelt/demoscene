@@ -5,12 +5,15 @@
 // a hand-drawn picture has a faithful high-resolution redraw (contrast/remake/art/<name>.png, the default; AGENTS.md
 // "Redrawn pictures"), the scene draws the redraw instead and applies what the palette does to the picture's colours
 // (each scene's notes say how). `name` is the file's base name without its extension ("oxygene" for
-// oxygene.gif). --original-art turns the redraws off.
+// oxygene.gif). The textures, maps and sprites that the parts read through tables have 4x upscales instead
+// (art/tex_<name>.jpg in colour, art/tex_<name>.png as levels; tools/upscale_art.py), which keep every texel where
+// it is. --original-art turns the redraws and the upscales off.
 #pragma once
 #include <future>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "render.h"
 #include "contrast/images.h"
@@ -36,6 +39,18 @@ public:
     // The redraw as an RGBA8 texture, linear and mipmapped (cached; nullptr when art is off or there is none). The
     // art folder's PNGs are decoded on worker threads from init() on, so the first call only uploads.
     const Texture* redraw(const std::string& file);
+
+    // An upscale (art/tex_<name>.jpg or .png): colour as RGBA8, or levels in the file's own units (0..255). Decoded
+    // on worker threads from init() on; nullptr when art is off or there is none.
+    struct Upscale {
+        int w = 0, h = 0;
+        std::vector<uint8_t> rgba;   // colour: w * h * 4
+        std::vector<float> level;    // levels: w * h
+        bool isLevel() const { return !level.empty(); }
+    };
+    const Upscale* upscale(const std::string& name);
+    // ... uploaded (cached): colour as RGBA8, levels as R32F; linear and mipmapped, repeating or clamped.
+    const Texture* upscaleTex(const std::string& name, bool repeat);
     void release();
 
 private:
@@ -43,6 +58,7 @@ private:
     std::string artDir_;
     bool useArt_ = true;
     std::map<std::string, std::unique_ptr<contrast::Indexed>> indexed_;
-    std::map<std::string, std::unique_ptr<Texture>> indices_, redraws_;
+    std::map<std::string, std::unique_ptr<Texture>> indices_, redraws_, upscaleTex_;
     std::map<std::string, std::shared_future<Image>> decoding_;   // art name -> the PNG being decoded
+    std::map<std::string, std::shared_future<Upscale>> upscales_;  // upscale name -> its file being decoded
 };

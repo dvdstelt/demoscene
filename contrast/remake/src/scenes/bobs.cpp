@@ -25,9 +25,11 @@
 //     outline (an ellipse of the sprite's size and area), so the curves where balls intersect are anti-aliased by
 //     MSAA as the outlines are;
 //   - the sprites' colours are read bilinearly in colour from their pixels (one texel per original sprite pixel:
-//     the marbled grain stays), each tap through boite21's palette;
+//     the marbled grain stays), each tap through boite21's palette; by default from their 4x upscale through that
+//     palette (art/tex_bobz.jpg, one 128 x 128 tile per sprite) under the held palette's scale;
 //   - the dissolves are thresholds of the bilinearly filtered rip3.gif at a continuous level (one grey level per
-//     refresh), with an edge one grey level (or one output pixel) wide;
+//     refresh), with an edge one grey level (or one output pixel) wide; by default of its 4x upscale
+//     (art/tex_rip3.png);
 //   - the fades are continuous: from black to the table's last step (63/64 of the palette per 8-bit component,
 //     floored, as 0x10f64 computes it), which the phases are held at (phase 2 keeps phase 1's), and back;
 //   - boite21.gif is drawn as sharp-edged texels filtered in colour, or its redraw (art/boite21.png) under the fade
@@ -126,11 +128,19 @@ out vec4 o;
 uniform usampler2D atlas;
 uniform sampler2D pal;
 uniform vec4 tile;
+uniform sampler2D up;      // the upscaled atlas (4 texels per sprite pixel), if useUp
+uniform int useUp;
+uniform float upGain;      // the held palette's scale of boite21's colours
 uint tap(ivec2 t) {
     ivec4 ti = ivec4(tile);
     return texelFetch(atlas, ti.xy + clamp(t, ivec2(0), ti.zw - 1), 0).r;
 }
 void main() {
+    if (useUp == 1) {
+        vec2 q = tile.xy + clamp(st, vec2(0.5), tile.zw - 0.5);   // within the sprite's tile
+        o = vec4(texture(up, q / vec2(textureSize(atlas, 0))).rgb * upGain, 1.0);
+        return;
+    }
     vec2 b = st - 0.5;
     vec2 i = floor(b);
     vec2 f = b - i;
@@ -453,6 +463,13 @@ public:
             for (int s : p->sprite)
                 if (sprites_[size_t(s)].pixels == 0) throw std::runtime_error("bobs: a point uses an empty sprite");
         atlas_ = contrast::uploadIndices(atlas, kTile, kTile * kSprites);
+        const PictureStore::Upscale* up = c.pictures->upscale(PictureStore::artName(x.cstr(kBobzBin)));
+        if (up && !up->isLevel() && up->w == 4 * kTile && up->h == 4 * kTile * kSprites) {
+            atlasUp_ = c.pictures->upscaleTex(PictureStore::artName(x.cstr(kBobzBin)), false);
+            atlasUp_->bind(0);
+            gl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 2);   // mipmaps within the 128 x 128 tiles
+        }
+        ripUp_ = c.pictures->upscaleTex(PictureStore::artName(x.cstr(kRipGif)), false);
 
         const std::string head = std::string(contrast::kIndexedGLSL) + kHelpersGLSL;
         if (!ballShader_.build(kBallVS, std::string(contrast::kIndexedGLSL) + kBallFS, "bobs balls") ||
@@ -563,6 +580,10 @@ private:
             pal_.bind(1);
             ballShader_.set("pal", 1);
             ballShader_.set("depthScale", 1.0f / 128.0f);   // depths stay within -86 .. 101
+            ballShader_.set("useUp", atlasUp_ ? 1 : 0);
+            ballShader_.set("upGain", float(kFadeLast / kFadeSteps));
+            if (atlasUp_) atlasUp_->bind(2);
+            ballShader_.set("up", 2);
             for (const auto& [s, first, count] : v.groups->runs) {
                 const Sprite& sp = sprites_[size_t(s)];
                 const Dome& d = domes_[size_t(s)];
@@ -603,7 +624,7 @@ private:
         gl::ActiveTexture(GL_TEXTURE3);
         gl::BindTexture(GL_TEXTURE_2D, art ? art->id : 0);
         screenShader_.set("art", 3);
-        rip_.bind(4);
+        (ripUp_ ? *ripUp_ : rip_).bind(4);
         screenShader_.set("rip", 4);
         drawFullscreen();
     }
@@ -618,6 +639,8 @@ private:
     std::vector<float> inst_;
     BallTarget target_;
     Texture pal_, rip_, atlas_;
+    const Texture* atlasUp_ = nullptr;   // the sprites' upscale (nullptr: none, or --original-art)
+    const Texture* ripUp_ = nullptr;     // rip3.gif's upscale
     Shader ballShader_, screenShader_;
 };
 
