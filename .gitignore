@@ -145,6 +145,7 @@ hyper/re/*.script
 hyper/re/dump/
 hyper/re/snaps*/
 hyper/re/unpacked/
+hyper/re/art-raw/
 hyper/re/models/**/*.npy
 hyper/re/models/**/*.jpg
 hyper/re/models/**/*.png
