@@ -459,7 +459,7 @@ set-up 0x4292c8(mesh, inverse):
     mesh+0x16c = empty
     for each light L of the scene (scene+0x9c, linked by +0x98):
         L+0xac..+0xb4 = inverse · L+0xa0                  // the light in the mesh's object space
-        d = |L+0xac..|                                     // square root from the table 0x490140
+        (x, y, z) = L+0xac..; d = sqrt(2 x² + y²)        // sic: x squared twice, z left out; root from the table 0x490140
         if d − mesh radius (+0x158) < L outer (+0xcc): link L into mesh+0x16c (by L+0x9c)
 
 light(L, p, n) = 0 if (ndl = (L.object − p) · n) <= 0 or r² = |L.object − p|² > outer² (+0xd4)
@@ -486,6 +486,8 @@ polygon 0x4293e8(mesh, poly):
 ```
 
 The light is a point light with a smooth window between the inner and outer range of the 3DS light (its "attenuation" ranges), a Lambert term without normalising the normal, and the multiplier; no specular. A flash light's ranges pulse with its brightness (section 11). The per-vertex colours (0..250 × 16384) go to the raster scope's Gouraud fillers, which combine them with the texture. Every lit polygon of the checked scenes has a map, so the per-polygon path is not used there. Verified by `check_light.py`: the original's per-vertex colours at keyframes of PIIKIT2, 0ROOM3, HALLU (with distance cue) and DMOYKK2 match the formula within 0.05 of 250.
+
+**The reach test's distance.** The set-up 0x4292c8 sums `x² + y² + x²` (0x429361..0x42936e: `fld y; fmul st0; fld x; fmul st0; fxch; fadd st(1); faddp`), so a light is linked to a mesh when `sqrt(2 x² + y²) − radius < outer` in the mesh's object space. It decides what is lit wherever a mesh's vertices lie far from its origin: in 0ROOM3 the pillars `pylväs02` .. `pylväs06` have their origin about 1100 units from their geometry (radius 1263 .. 1360), and lights that stand right next to them (`glow`, `glow15`) are not linked, so the pillar faces stay at ambient + 2 (dark, then fogged) in the capture. With the true distance `check_light.py` misses by up to 248 at 0ROOM3 keyframes 0 .. 300 (snapshot f3083); with `sqrt(2 x² + y²)` the worst difference is 0.048 at keyframes 0, 57, 100, 300, 600, 900, and 0.023 in SPACE2 (f432, keyframes 507, 667). The remake keeps the rule: it decides which surfaces are lit.
 
 ### 8.4 Vertex transform (0x42e0a0, 0x42e178)
 

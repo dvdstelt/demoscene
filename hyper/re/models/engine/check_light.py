@@ -107,7 +107,7 @@ def main():
                 ls = []
                 for Lt in lights:
                     obj = inverse_apply(M, t, Lt['pos'])
-                    if math.sqrt(sum(x * x for x in obj)) - rad < Lt['outer']:
+                    if math.sqrt(2 * obj[0] ** 2 + obj[1] ** 2) - rad < Lt['outer']:   # 0x4292c8: x^2 + y^2 + x^2
                         ls.append(dict(Lt, obj=obj))
                 mat_ = e.d(p + 0x30)
                 fill = e.mu.mem_read(p + 3, 1)[0]
