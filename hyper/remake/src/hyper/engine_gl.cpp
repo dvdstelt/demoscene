@@ -178,9 +178,11 @@ void main() {
         c = i.flatc;
     } else if (uFiller == 8) {
         // 0x443e00: the previous frame at (317.5 u + 64, 197.5 v) original pixels, past the row's end on the next row
+        // (the footprint from the coordinates before that wrap, so a mipmapped frame is not blurred along the seam)
         vec2 s = vec2(i.uv.x * 317.5 + 64.0, i.uv.y * 197.5);
+        vec2 dx = dFdx(s / vec2(320.0, -200.0)), dy = dFdy(s / vec2(320.0, -200.0));
         if (s.x >= 320.0) s += vec2(-320.0, 1.0);
-        c = texture(uPrev, vec2(s.x / 320.0, 1.0 - s.y / 200.0)).rgb;
+        c = textureGrad(uPrev, vec2(s.x / 320.0, 1.0 - s.y / 200.0), dx, dy).rgb;
     } else {
         vec2 ua = i.uv * uScaleA;
         if (uFiller == 1) c = texture(uTexA, ua).rgb;
@@ -368,10 +370,26 @@ struct Renderer {
     Texture white, black;
     SpriteTex sprites[3];   // glow, lens, particle
     GLuint spriteVao = 0, spriteVbo = 0;
-    // multisampled drawing target (or a plain one where MSAA is not available)
-    int maxSamples = -1, samples = 0, msW = 0, msH = 0;
-    GLuint msFbo = 0, msColour = 0, msDepth = 0;
-    Target plain, resolve, zTarget;
+    // multisampled drawing targets (or plain ones where MSAA is not available), one per frame size, most recently
+    // used first: tvfin draws the frames on its screens at smaller sizes within each frame
+    struct DrawTarget {
+        int w = 0, h = 0;
+        GLuint msFbo = 0, msColour = 0, msDepth = 0;
+        Target plain, resolve;
+        void destroy() {
+            if (msFbo) gl::DeleteFramebuffers(1, &msFbo);
+            if (msColour) gl::DeleteRenderbuffers(1, &msColour);
+            if (msDepth) gl::DeleteRenderbuffers(1, &msDepth);
+            msFbo = msColour = msDepth = 0;
+            plain.destroy();
+            resolve.destroy();
+        }
+    };
+    static constexpr size_t kDrawTargets = 12;
+    int maxSamples = -1;
+    std::vector<std::unique_ptr<DrawTarget>> drawTargets;
+    DrawTarget* cur = nullptr;
+    Target zTarget;
 
     explicit Renderer(Ctx& c) {
         poly.build(kPolyVS, kPolyGS, kPolyFS, "engine polygons");
@@ -408,35 +426,45 @@ struct Renderer {
             gl::GetIntegerv(GL_MAX_SAMPLES, &m);
             maxSamples = std::min<int>(m, 4);
         }
-        if (maxSamples > 1 && !(msFbo && msW == w && msH == h)) {
-            if (!msFbo) {
-                gl::GenFramebuffers(1, &msFbo);
-                gl::GenRenderbuffers(1, &msColour);
-                gl::GenRenderbuffers(1, &msDepth);
+        auto it = std::find_if(drawTargets.begin(), drawTargets.end(),
+                               [&](const std::unique_ptr<DrawTarget>& d) { return d->w == w && d->h == h; });
+        if (it == drawTargets.end()) {
+            if (drawTargets.size() >= kDrawTargets) {
+                drawTargets.back()->destroy();
+                drawTargets.pop_back();
             }
-            gl::BindRenderbuffer(GL_RENDERBUFFER, msColour);
+            drawTargets.insert(drawTargets.begin(), std::make_unique<DrawTarget>());
+            drawTargets.front()->w = w;
+            drawTargets.front()->h = h;
+        } else {
+            std::rotate(drawTargets.begin(), it, it + 1);
+        }
+        cur = drawTargets.front().get();
+        DrawTarget& d = *cur;
+        if (maxSamples > 1 && !d.msFbo) {
+            gl::GenFramebuffers(1, &d.msFbo);
+            gl::GenRenderbuffers(1, &d.msColour);
+            gl::GenRenderbuffers(1, &d.msDepth);
+            gl::BindRenderbuffer(GL_RENDERBUFFER, d.msColour);
             gl::RenderbufferStorageMultisample(GL_RENDERBUFFER, maxSamples, GL_RGBA16, w, h);
-            gl::BindRenderbuffer(GL_RENDERBUFFER, msDepth);
+            gl::BindRenderbuffer(GL_RENDERBUFFER, d.msDepth);
             gl::RenderbufferStorageMultisample(GL_RENDERBUFFER, maxSamples, GL_DEPTH24_STENCIL8, w, h);
-            gl::BindFramebuffer(GL_FRAMEBUFFER, msFbo);
-            gl::FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msColour);
-            gl::FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, msDepth);
+            gl::BindFramebuffer(GL_FRAMEBUFFER, d.msFbo);
+            gl::FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, d.msColour);
+            gl::FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, d.msDepth);
             if (gl::CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
                 SDL_Log("engine: %d-sample target %dx%d incomplete, drawing without MSAA", maxSamples, w, h);
                 maxSamples = 0;
-            } else {
-                msW = w;
-                msH = h;
             }
         }
-        if (resolve.w != w || resolve.h != h) resolve.create(w, h, false, GL_RGBA16);
+        if (d.resolve.w != w || d.resolve.h != h) d.resolve.create(w, h, false, GL_RGBA16);
         if (maxSamples > 1) {
-            gl::BindFramebuffer(GL_FRAMEBUFFER, msFbo);
+            gl::BindFramebuffer(GL_FRAMEBUFFER, d.msFbo);
             gl::Viewport(0, 0, w, h);
             return true;
         }
-        if (plain.w != w || plain.h != h) plain.create(w, h, true, GL_RGBA16);
-        plain.bind();
+        if (d.plain.w != w || d.plain.h != h) d.plain.create(w, h, true, GL_RGBA16);
+        d.plain.bind();
         return false;
     }
 
@@ -830,14 +858,14 @@ void Frame::draw(Target* target) {
 
     // resolve and copy into the frame (clamped: the sprites saturate)
     if (ms) {
-        gl::BindFramebuffer(GL_READ_FRAMEBUFFER, R.msFbo);
-        gl::BindFramebuffer(GL_DRAW_FRAMEBUFFER, R.resolve.fbo);
+        gl::BindFramebuffer(GL_READ_FRAMEBUFFER, R.cur->msFbo);
+        gl::BindFramebuffer(GL_DRAW_FRAMEBUFFER, R.cur->resolve.fbo);
         gl::BlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     }
     out.bind();
     R.copy.use();
     R.copy.set("uTex", 0);
-    bindTex(0, ms ? R.resolve.tex : R.plain.tex);
+    bindTex(0, ms ? R.cur->resolve.tex : R.cur->plain.tex);
     drawFullscreen();
     setBlend(Blend::None);
     if (target) c_.out->bind();
