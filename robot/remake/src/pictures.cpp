@@ -54,6 +54,22 @@ Image logoMask(const RobotExe& exe) {
     }
     return im;
 }
+// The voxel part's rock texture (notes-voxel.md 2, 3.4): 64x64 palette indices at 0x38708 through the part's palette
+// 0x3970a, opaque. A texture the part reads by index through its shade table, so its art file is a 4x upscale
+// (tools/upscale_art.py) whose detail the part adds to what it computes from the indices.
+Image rockTexture(const RobotExe& exe) {
+    Image im;
+    im.w = 64;
+    im.h = 64;
+    im.rgba.assign(size_t(im.w) * im.h * 4, 0);
+    for (int i = 0; i < im.w * im.h; i++) {
+        uint32_t c = 0x3970a + 3u * exe.u8(0x38708 + uint32_t(i));
+        uint8_t* q = &im.rgba[size_t(i) * 4];
+        for (int k = 0; k < 3; k++) q[k] = uint8_t((std::min<int>(exe.u8(c + uint32_t(k)), 63) * 255 + 31) / 63);
+        q[3] = 255;
+    }
+    return im;
+}
 }  // namespace
 
 const std::vector<PictureInfo>& pictureList() {
@@ -61,6 +77,7 @@ const std::vector<PictureInfo>& pictureList() {
     static const std::vector<PictureInfo> list = {
         {"font", 1760, 20, fontSheet, true},
         {"logo", 320, 200, logoMask, false},
+        {"tex_rock", 64, 64, rockTexture, false},
     };
     return list;
 }
