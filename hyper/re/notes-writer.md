@@ -491,6 +491,15 @@ else { wobble = 0; copy the 200 lines }
 | flash level (0x4011d0 / e4) | refreshes | 255 · decay^t |
 | blur, zoom, wobble counts | refreshes, per frame | n - t; the blur radius and wobble lines random per frame |
 
+## Replaying it at every refresh (the remake)
+
+The remake draws a frame at every refresh, so it steps the writer once per main-loop iteration with one iteration per refresh. Two things decide whether that replay follows the capture:
+
+- **When a sync is read.** The main loop handles the sync flag (0x4007af) after it has drawn the previous frame, so a sync reaches the next frame only if it arrives before that drawing ends. On a machine that keeps up the frame ends at a fixed point of the refresh; fitted on the capture, the point is 0.375 of a refresh after the timer's tick. The `rand()` chains through forcemap, mulju and blob, where the capture drew every refresh, reproduce the capture's seeds for read points from 0.35 to 0.4, and the sprites' positions match best at 0.375. A sync that arrives near that point lands one frame off.
+- **The seed.** `rand()` (0x40b182, Watcom's LCG: seed = seed · 0x41c64e6d + 0x3039, result (seed >> 16) & 0x7fff) is called per drawn frame, by the writer and by some parts. Where the capture drew fewer frames than refreshes, its sequence went another way than a machine that draws every refresh. The remake starts from the capture's seed (time(0) of 13 June 1998, 12:00:01, then one call for the loading message) and sets the seed again at the first frame of each part to the value of [0x4557f4] in the capture's snapshot of that frame (18 part starts, from iteration 1805 to 10317). From each of them the replay follows the capture's numbers until the capture drops a frame.
+
+The parts' own calls (hallu, piikit2, tvfin, metamap) are not in the writer's replay, so the noise frames and the cards' jitter and flicker in those parts pick other numbers than the capture.
+
 ## Colours, for the remake
 
 - Full-screen pictures: `lerp(frame, picture, a)`, a from the table alpha and the fade fraction (continuous).
