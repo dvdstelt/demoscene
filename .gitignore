@@ -134,6 +134,8 @@ robot/re/models/**/*.jpg
 robot/re/models/**/*.wav
 robot/re/models/**/runs/
 robot/re/models/**/dump/
+robot/re/models/**/*.lst
+robot/re/models/**/dis_*.txt
 
 # Media: videos go to YouTube, audio renders stay local
 *.mp4
