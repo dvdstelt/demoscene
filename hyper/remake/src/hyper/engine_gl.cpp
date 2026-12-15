@@ -551,7 +551,61 @@ const Texture3d* loadBumpMap(Ctx& c, const std::string& name) {
             grad[i] = float(std::clamp(H(x - 1, y) - H(x + 1, y), -128, 127));
             grad[i + 1] = float(std::clamp(H(x, y - 1) - H(x, y + 1), -128, 127));
         }
-    t->gradient.createRaw(p.w, p.h, GL_RG32F, GL_RG, GL_FLOAT, grad.data(), true, true, false);
+    // With the 4x upscale of the heights (art/tex_<name>.png, 16-bit levels): the original's heights plus the upscale's
+    // detail (the upscale with each block's mean moved to the original texel's height, the correction interpolated with
+    // a cubic B-spline), and the same differences, one original texel to each side, at every texel of the upscale,
+    // mipmapped: the displacement changes smoothly instead of in whole levels per texel.
+    const PictureStore::Upscale* u = c.pictures->upscale(file);
+    if (u && u->isLevel() && u->w >= p.w && u->h >= p.h && u->w % p.w == 0 && u->h % p.h == 0) {
+        const int sx = u->w / p.w, sy = u->h / p.h;
+        std::vector<float> corr(size_t(p.w) * size_t(p.h), 0.0f), lv(u->level);
+        for (int y = 0; y < u->h; y++)
+            for (int x = 0; x < u->w; x++)
+                corr[size_t(y / sy) * size_t(p.w) + size_t(x / sx)] -= u->level[size_t(y) * size_t(u->w) + size_t(x)];
+        for (int y = 0; y < p.h; y++)
+            for (int x = 0; x < p.w; x++) {
+                float& k = corr[size_t(y) * size_t(p.w) + size_t(x)];
+                k = float(H(x, y)) + k / float(sx * sy);
+            }
+        auto C = [&](int x, int y) { return corr[size_t((y + p.h) % p.h) * size_t(p.w) + size_t((x + p.w) % p.w)]; };
+        auto spline = [](float t, float w[4]) {   // cubic B-spline weights: smooth, no texel-sized facets
+            w[0] = (1 - t) * (1 - t) * (1 - t) / 6;
+            w[1] = (3 * t * t * t - 6 * t * t + 4) / 6;
+            w[2] = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6;
+            w[3] = t * t * t / 6;
+        };
+        std::vector<float> rows(size_t(u->w) * size_t(p.h));   // the correction along x, then along y
+        for (int x = 0; x < u->w; x++) {
+            float f = (float(x) + 0.5f) / float(sx) - 0.5f, w[4];
+            int x0 = int(std::floor(f));
+            spline(f - float(x0), w);
+            for (int y = 0; y < p.h; y++) {
+                float s = 0;
+                for (int i = 0; i < 4; i++) s += w[i] * C(x0 - 1 + i, y);
+                rows[size_t(y) * size_t(u->w) + size_t(x)] = s;
+            }
+        }
+        for (int y = 0; y < u->h; y++) {
+            float f = (float(y) + 0.5f) / float(sy) - 0.5f, w[4];
+            int y0 = int(std::floor(f));
+            spline(f - float(y0), w);
+            const float* r[4];
+            for (int j = 0; j < 4; j++) r[j] = &rows[size_t((y0 - 1 + j + p.h) % p.h) * size_t(u->w)];
+            float* out = &lv[size_t(y) * size_t(u->w)];
+            for (int x = 0; x < u->w; x++) out[x] += w[0] * r[0][x] + w[1] * r[1][x] + w[2] * r[2][x] + w[3] * r[3][x];
+        }
+        auto L = [&](int x, int y) { return lv[size_t((y + u->h) % u->h) * size_t(u->w) + size_t((x + u->w) % u->w)]; };
+        std::vector<float> fine(size_t(u->w) * size_t(u->h) * 2);
+        for (int y = 0; y < u->h; y++)
+            for (int x = 0; x < u->w; x++) {
+                size_t i = (size_t(y) * size_t(u->w) + size_t(x)) * 2;
+                fine[i] = std::clamp(L(x - sx, y) - L(x + sx, y), -128.0f, 127.0f);
+                fine[i + 1] = std::clamp(L(x, y - sy) - L(x, y + sy), -128.0f, 127.0f);
+            }
+        t->gradient.createRaw(u->w, u->h, GL_RG32F, GL_RG, GL_FLOAT, fine.data(), true, true, true);
+    } else {
+        t->gradient.createRaw(p.w, p.h, GL_RG32F, GL_RG, GL_FLOAT, grad.data(), true, true, false);
+    }
     const Texture3d* raw = t.get();
     cache[lower(file)] = std::move(t);
     return raw;
