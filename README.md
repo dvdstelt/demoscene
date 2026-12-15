@@ -156,6 +156,7 @@ graphics by Antony and AJT, music by Shad. *The Sea Robot of Love* is by Orange:
 dune, font and graphics by der piipo, the player by Phantom (Oskari Tammelin), the 50 Hz mode by liket, PMODE by Tran.
 *Vivid Experiment* is by Doomsday: code by Doom and MRI, graphics by Dice and Damac, music by Wode and Swallow, the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran.
 *Contrast* is by Oxygene: code by Oxbab, 3D graphics by Spiral and Mon, pictures by Mon, music by Clawz of Impact, the MIDAS Sound System by Sahara Surfers, DOS/4GW by Rational Systems.
+*You Am I You Am The Robot* is by Orange: code and music by dune, graphics by der piipo, project management by lemming, the player by Phantom (Oskari Tammelin), PMODE by Tran.
 The originals and everything in them
 remain theirs; the redrawn pictures are derived from their artists' work and stay under the same non-commercial
 terms. This project is a non-commercial tribute, not affiliated with them. See
