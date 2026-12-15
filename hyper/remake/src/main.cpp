@@ -217,7 +217,8 @@ void main() {
 }
 )";
 
-// Reads the frame target as top-down RGBA8.
+// Reads the frame target as top-down RGBA8, opaque: the blends of the parts and the overlay leave the target's alpha
+// below 1 in places, and the screen shows the frame without it.
 void readFrame(const Target& f, std::vector<uint8_t>& out) {
     std::vector<uint8_t> px(size_t(f.w) * f.h * 4);
     gl::BindFramebuffer(GL_FRAMEBUFFER, f.fbo);
@@ -226,6 +227,7 @@ void readFrame(const Target& f, std::vector<uint8_t>& out) {
     out.resize(px.size());
     for (int y = 0; y < f.h; y++)
         std::memcpy(&out[size_t(y) * f.w * 4], &px[size_t(f.h - 1 - y) * f.w * 4], size_t(f.w) * 4);
+    for (size_t i = 3; i < out.size(); i += 4) out[i] = 255;
 }
 
 bool inToolbox() { return fileExists("/run/.containerenv") || fileExists("/run/.toolboxenv"); }
