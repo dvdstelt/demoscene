@@ -1,5 +1,5 @@
 // Hyperventilation by Byterapers Inc (Remedy 1998 PC demo; code Mr.Sex and Gurdan, graphics Mistral, Mike and Jate,
-// music Yolque and Lebeau) - high resolution remake. Reads everything from the original HYPER.exe, Hyper.dat and
+// music Yolk and Legend of CNCD) - high resolution remake. Reads everything from the original HYPER.exe, Hyper.dat and
 // Hypermmx.xm; shows the redrawn pictures of hyper/remake/art unless --original-art. Options, the playback loop,
 // shots, video, bench.
 #include <SDL3/SDL.h>

@@ -1,6 +1,6 @@
 # Hyperventilation remake: shared brief for everyone writing code in `hyper/remake`
 
-*Hyperventilation* by Byterapers Inc (Remedy 1998, 2nd in the PC demo competition; code Mr.Sex and Gurdan, graphics Mistral, Mike and Jate, music Yolque and Lebeau; MIDAS Sound System 0.7 beta 1) is remade in C++20 / SDL3 / OpenGL 3.3 core. The goal: **the same as the original, but much sharper**. Same motion, timing, composition, colours and music as the original, rendered at any resolution in true colour.
+*Hyperventilation* by Byterapers Inc (Remedy 1998, 2nd in the PC demo competition; code Mr.Sex and Gurdan, graphics Mistral, Mike and Jate, music Yolk and Legend of CNCD; MIDAS Sound System 0.7 beta 1) is remade in C++20 / SDL3 / OpenGL 3.3 core. The goal: **the same as the original, but much sharper**. Same motion, timing, composition, colours and music as the original, rendered at any resolution in true colour.
 
 The original has been reverse engineered. Read the notes before writing code:
 
