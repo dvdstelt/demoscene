@@ -16,6 +16,7 @@ reve-remake
 okean-remake
 vividexp-remake
 contrast-remake
+robot-remake
 test_music
 jizz-texdump
 jizz-textest
@@ -120,6 +121,19 @@ contrast/re/models/**/*.jpg
 contrast/re/models/**/*.wav
 contrast/re/models/**/runs/
 contrast/re/models/**/dump/
+robot/re/*.bin
+robot/re/*.log
+robot/re/*.jpg
+robot/re/*.time
+robot/re/dump/
+robot/re/snaps/
+robot/re/unpacked/
+robot/re/art-raw/
+robot/re/models/**/*.npy
+robot/re/models/**/*.jpg
+robot/re/models/**/*.wav
+robot/re/models/**/runs/
+robot/re/models/**/dump/
 
 # Media: videos go to YouTube, audio renders stay local
 *.mp4
