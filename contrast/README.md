@@ -26,7 +26,7 @@ Download the "Contrast remake" for Windows or Linux from [Releases](https://gith
 1. Build: `cmake -S contrast/remake -B contrast/remake/build -G Ninja && cmake --build contrast/remake/build`. It needs SDL3, and CMake downloads it if it is missing.
 2. Run: `contrast/remake/build/contrast-remake`. It starts fullscreen; add `--window` for a window.
 
-The remake reads everything from the original files: it loads `CONTRAST.EXE` as DOS/4GW does, reads the pictures, palettes, tables and 3D scenes from `CONTRAST.BIN` by name and the rest by address, and plays `CONTRAST.XM` with a port of MIDAS's XM player on a model of the Gravis Ultrasound. Nothing from the demo is copied into the source. [`remake/README.md`](remake/README.md) lists the options and the build details per platform.
+The remake reads everything from the original files: it loads `CONTRAST.EXE` as DOS/4GW does, reads the pictures, palettes, tables and 3D scenes from `CONTRAST.BIN` by name and the rest by address, and plays `CONTRAST.XM` with a port of MIDAS's XM player on a model of the Gravis Ultrasound. Nothing from the demo is copied into the source. The logo, the names, the greetings, the painting and part 6's background are shown as high-resolution redraws made from the original pictures ([`remake/art/`](remake/art/)); `--original-art` shows the original pixels. [`remake/README.md`](remake/README.md) lists the options and the build details per platform.
 
 ## How close is it?
 

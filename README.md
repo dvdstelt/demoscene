@@ -47,7 +47,7 @@ meets clone, 320×200 in true colour).
 | [**Reve**](reve/) | Pulse | The Party '95, December 1995 | PC demo, 5th in the PC demo competition | [remake](reve/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn pictures, title and names and upscaled textures |
 | [**The Sea Robot of Love**](okean/) | Orange | The Party '95, December 1995 | 64k intro, 3rd in the PC intro competition | [remake](okean/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn font |
 | [**Vivid Experiment**](vividexp/) | Doomsday | Assembly '96, August 1996 | PC demo, 3rd in the PC demo competition | [remake](vividexp/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn pictures, photos, lettering and names |
-| [**Contrast**](contrast/) | Oxygene | Saturne Party '96, April 1996 | PC demo, winner of the PC demo competition | [remake](contrast/remake/), ported from the executable routine by routine and checked against an emulator capture |
+| [**Contrast**](contrast/) | Oxygene | Saturne Party '96, April 1996 | PC demo, winner of the PC demo competition | [remake](contrast/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn logo, names, greetings and pictures |
 
 303 and Paper were coded by Statix, with music by Vic of Acme. JIZZ was coded by Jace, with music by Probe and a
 vector engine by Nix. STARS was coded by KARL and BARTi, with pictures by RA and music by Groo. DOPE was coded by
@@ -55,7 +55,7 @@ jmagic, with graphics and music by jugi. clone meets clone was coded by Echo, wi
 303's) and music by Simon. Inside was coded by Wili, Jouni and Juliet, with graphics by Destop and music by Yolk and
 Legend.
 
-All the remakes but Contrast show high-resolution redraws of the originals' hand-drawn pictures: AI redraws made from the original
+All the remakes show high-resolution redraws of the originals' hand-drawn pictures: AI redraws made from the original
 pictures and faithful to them (303 also shows its video clips restored with a video model). Start them with
 `--original-art` to see the original pixels instead.
 

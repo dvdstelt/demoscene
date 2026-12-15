@@ -22,6 +22,15 @@ The framework is Vivid Experiment's: the clock in screen refreshes, render targe
 
 Then the parts were ported from a shared brief ([`re/PORT.md`](../re/PORT.md)), in four groups: the music (MIDAS's player and GUS device on Vivid Experiment's GF1 model), the intro (the twirl and the water), the 2D parts (the metaballs and the ball objects) and the 3D engine with its five parts. `tools/test_music` matches all 163,462 GUS register writes, the GUS memory and all 37,928 music positions of the capture. Each part was compared with the capture in side-by-side sheets and crops (`remake/tools/compare.py`), checked for seeking (frames rendered after a seek forwards and after a seek backwards are identical) and timed at 2560 × 1920: a median of 3.0 ms per frame for the whole demo on an integrated GPU.
 
+## The redraws
+
+The maintainer asked for redraws after the port was done. Eleven pictures were redrawn with ChatGPT in five conversations, following [../../docs/redrawing-pictures.md](../../docs/redrawing-pictures.md); [`remake/art/README.md`](../remake/art/README.md) has the prompts and the fits.
+
+- **Lettering in groups.** The logo and the four credit names share a typeface, and so do the three last words, so each group went in one upload (`remake/tools/align_art.py --upload intro` and `end`) and came back in one style; the tool fits each picture on its own in its part of the redraw. All eight came back right at the first attempt, every letter within a fraction of an original pixel (detail correlation 0.994 to 0.999).
+- **Keeping the outline.** At first the letters of parts 1 and 2 were drawn as clean coverage. Over the bright parts of the twirl they almost disappeared: in the original the letters' anti-aliasing against black is drawn opaque, so the letters have a thin dark outline over the effect. The remake draws that outline from the redraw, opaque within 0.6 original pixels of a letter.
+- **The greetings** were uploaded on the file's own blue, which the tool turns into alpha.
+- **The painting and the background** came back faithful at the first attempt and were given the original's colours (`--match`). For the background ChatGPT offered two versions; the first keeps the shapes better.
+
 ## Decisions
 
 - **Clock.** The remake's time is the screen refresh, as a fraction. Everything the original counts in refreshes is evaluated at that fraction; the trails of part 7, which feed each frame into the next, are stepped once per refresh as in the original and replayed from the part's start after a seek backwards.
@@ -30,4 +39,4 @@ Then the parts were ported from a shared brief ([`re/PORT.md`](../re/PORT.md)), 
 - **Stereo.** MIDAS 0.50a runs the GUS in stereo and puts every voice at pan position 7, so the right channel is 7/8 of the left. The remake keeps that balance.
 - **3D.** The original sorts faces and maps textures linearly in screen space; the remake uses a depth buffer and perspective-correct mapping, with filtered textures and anti-aliased edges. The engine can also map them linearly, as the original does (`Draw::affine`), which showed where the two differ. The `.cpl` shade tables are a brightness from 2/34 to 33/34, which the remake evaluates continuously.
 - **Tables.** Where a table is a formula (the twirl's tunnel, the water's plane, the metaballs' falloff), the remake evaluates the formula per pixel. The integer rounding that made the twirl's speckled ring and the water's depth bands is gone.
-- **Pictures.** The remake shows the original pictures (the logo, the names, the final picture, the greetings), filtered in colour. Whether they get high-resolution redraws, as the other remakes' pictures have, is the maintainer's decision; the remake already reads redraws from `remake/art/` when they are there.
+- **Pictures.** The pictures that the parts draw as they are (the logo, the credit names, the greetings, the painting, part 6's background and the last words) are redrawn at high resolution; textures, maps and sprites that the parts read through tables stay computed from the original.
