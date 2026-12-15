@@ -2,7 +2,7 @@
 # Packages a build of a remake as a release download: a MinGW build as a zip for Windows, a Linux build as a
 # tar.gz.
 #
-#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp> <windows|linux> [BUILD_DIR] [OUT_DIR]
+#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast> <windows|linux> [BUILD_DIR] [OUT_DIR]
 #
 # BUILD_DIR defaults to <repo>/<demo>/remake/build-win for Windows and <repo>/<demo>/remake/build for Linux (as in
 # the remakes' READMEs), OUT_DIR to <repo>/out. Writes OUT_DIR/<demo>-remake-windows-x64.zip or
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp> <windows|linux> [BUILD_DIR] [OUT_DIR]"
+usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast> <windows|linux> [BUILD_DIR] [OUT_DIR]"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 demo=${1:-}
@@ -41,6 +41,7 @@ inside) program=inside-remake ;;
 reve)  program=reve-remake ;;
 okean) program=okean-remake ;;
 vividexp) program=vividexp-remake ;;
+contrast) program=contrast-remake ;;
 *)     die "$usage" ;;
 esac
 case "$os" in
@@ -377,6 +378,23 @@ colours.'
   --original-art    show the original pixels instead of the redrawn pictures
   --censor          cover the nude parts of the pictures with a mosaic
   --data DIR        the folder with the original VIVID.EXE, EXPRMNT1.XM and EXPRMNT2.XM
+  --art DIR         the folder with the redrawn pictures"
+elif [ "$demo" = contrast ]; then
+    title="Contrast by Oxygene - high resolution remake for $platform"
+    about='A re-implementation of "Contrast", the PC demo by Oxygene (code Oxbab, 3D graphics Spiral and Mon,
+music Clawz) that won the PC demo competition at Saturne Party '"'"'96; this is its final version of 1996. It plays
+the original'"'"'s effects, timing and music, rendered at any resolution in true colour instead of 320x200 in 256
+colours.'
+    zipfile=oxg_cont.zip
+    needed="CONTRAST.EXE (405,181 bytes), CONTRAST.BIN (2,595,696 bytes) and CONTRAST.XM (542,976 bytes)"
+    options="  --window          run in a window instead of fullscreen
+  --size 1280x960   window size
+  --start SECONDS   start position
+  --ss 2            render at twice the resolution and downsample (antialiasing)
+  --loop            restart at the end
+  --info            show the time, music position and part in the window title
+  --original-art    show the original pixels instead of the redrawn pictures
+  --data DIR        the folder with the original CONTRAST.EXE, CONTRAST.BIN and CONTRAST.XM
   --art DIR         the folder with the redrawn pictures"
 else
     title="Paper by Psychic Link - high resolution remake for $platform"
