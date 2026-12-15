@@ -2,7 +2,7 @@
 # Packages a build of a remake as a release download: a MinGW build as a zip for Windows, a Linux build as a
 # tar.gz.
 #
-#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast> <windows|linux> [BUILD_DIR] [OUT_DIR]
+#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast|robot> <windows|linux> [BUILD_DIR] [OUT_DIR]
 #
 # BUILD_DIR defaults to <repo>/<demo>/remake/build-win for Windows and <repo>/<demo>/remake/build for Linux (as in
 # the remakes' READMEs), OUT_DIR to <repo>/out. Writes OUT_DIR/<demo>-remake-windows-x64.zip or
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast> <windows|linux> [BUILD_DIR] [OUT_DIR]"
+usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast|robot> <windows|linux> [BUILD_DIR] [OUT_DIR]"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 demo=${1:-}
@@ -42,6 +42,7 @@ reve)  program=reve-remake ;;
 okean) program=okean-remake ;;
 vividexp) program=vividexp-remake ;;
 contrast) program=contrast-remake ;;
+robot) program=robot-remake ;;
 *)     die "$usage" ;;
 esac
 case "$os" in
@@ -399,6 +400,23 @@ colours.'
   --info            show the time, music position and part in the window title
   --original-art    show the original pixels instead of the redrawn pictures
   --data DIR        the folder with the original CONTRAST.EXE, CONTRAST.BIN and CONTRAST.XM
+  --art DIR         the folder with the redrawn pictures"
+elif [ "$demo" = robot ]; then
+    title="You Am I You Am The Robot by Orange - high resolution remake for $platform"
+    about='A re-implementation of "You Am I You Am The Robot", the 64k intro by Orange (code and music dune,
+graphics der piipo, project management lemming) that won the PC 64k intro competition at The Gathering '"'"'96. It plays
+the original'"'"'s effects, timing and music, rendered at any resolution in true colour instead of 320x200 in 256
+colours.'
+    zipfile=korso100.zip
+    needed="RELIGION.EXE (63,822 bytes)"
+    options="  --window          run in a window instead of fullscreen
+  --size 1280x960   window size
+  --start SECONDS   start position
+  --ss 2            render at twice the resolution and downsample (antialiasing)
+  --loop            restart at the end
+  --info            show the time, music position and part in the window title
+  --original-art    show the original pixels instead of the redrawn pictures
+  --data DIR        the folder with the original RELIGION.EXE
   --art DIR         the folder with the redrawn pictures"
 else
     title="Paper by Psychic Link - high resolution remake for $platform"
