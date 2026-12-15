@@ -31,6 +31,15 @@ The maintainer asked for redraws after the port was done. Eleven pictures were r
 - **The greetings** were uploaded on the file's own blue, which the tool turns into alpha.
 - **The painting and the background** came back faithful at the first attempt and were given the original's colours (`--match`). For the background ChatGPT offered two versions; the first keeps the shapes better.
 
+## The upscales
+
+After the redraws, the maintainer looked at the twirl at 1920 pixels wide and found it blotchy: its texture is 256 × 256 in 256 colours, and at the screen's edges the tunnel enlarges one texel to about 50 output pixels. The maintainer then asked for every texture to be upscaled, in this remake and in every remake to come. `remake/tools/upscale_art.py` (Inside's, with Contrast's files) upscales 27 pictures 4× with Real-ESRGAN in about 30 seconds on the CPU; [`remake/art/README.md`](../remake/art/README.md) lists them and how each part reads them.
+
+- **One upscale per palette.** The twirl shows its texture through seven palettes that recolour each entry on its own, so the detail of one palette's upscale cannot be carried to another; each palette has its own upscale. The 3D textures each have one palette, their part's.
+- **A fitted colour gain.** The water's colour goes through a light table (`cpalcred.bin`) and four palettes. The remake keeps computing it from bump2's indices and adds the upscale's detail through a 3 × 3 colour gain per light level: the least-squares fit of what the table and the record's palette make of each of bump2's colours, refitted every refresh as the palettes fade and cross-fade (64 small fits of 4 × 3 numbers over the 243 colours bump2 uses).
+- **Names in capitals.** The 3D materials name their textures in capitals (`SCENE2.GIF`) and the archive ignores case, so the upscales are looked up the same way; part 5 also uses `ref05.gif`, which the material list in the notes had missed.
+- **No smoothing.** The twirl's flat colour patches come from its stage palettes. A bilateral filter before the upscale turned them into gradients, but also flattened the strands into smooth shapes that looked painted, so the upscales are made from the textures as they are.
+
 ## Decisions
 
 - **Clock.** The remake's time is the screen refresh, as a fraction. Everything the original counts in refreshes is evaluated at that fraction; the trails of part 7, which feed each frame into the next, are stepped once per refresh as in the original and replayed from the part's start after a seek backwards.
@@ -39,4 +48,4 @@ The maintainer asked for redraws after the port was done. Eleven pictures were r
 - **Stereo.** MIDAS 0.50a runs the GUS in stereo and puts every voice at pan position 7, so the right channel is 7/8 of the left. The remake keeps that balance.
 - **3D.** The original sorts faces and maps textures linearly in screen space; the remake uses a depth buffer and perspective-correct mapping, with filtered textures and anti-aliased edges. The engine can also map them linearly, as the original does (`Draw::affine`), which showed where the two differ. The `.cpl` shade tables are a brightness from 2/34 to 33/34, which the remake evaluates continuously.
 - **Tables.** Where a table is a formula (the twirl's tunnel, the water's plane, the metaballs' falloff), the remake evaluates the formula per pixel. The integer rounding that made the twirl's speckled ring and the water's depth bands is gone.
-- **Pictures.** The pictures that the parts draw as they are (the logo, the credit names, the greetings, the painting, part 6's background and the last words) are redrawn at high resolution; textures, maps and sprites that the parts read through tables stay computed from the original.
+- **Pictures.** The pictures that the parts draw as they are (the logo, the credit names, the greetings, the painting, part 6's background and the last words) are redrawn at high resolution; textures, maps and sprites that the parts read through tables get 4× upscales, and the parts still compute every colour from the original's indices.

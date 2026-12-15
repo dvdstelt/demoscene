@@ -1,10 +1,10 @@
-# Redrawn pictures
+# Redrawn pictures and upscaled textures
 
 High-resolution redraws of the pictures *Contrast* draws as they are, made from the original pictures. The remake shows them by default; `--original-art` shows the original pixels. They are faithful to the original: the same composition, letters, proportions, framing and colours, with only the resolution and the detail changed. They are derived from the work of Oxygene's graphicians (the demo credits Spiral and Mon for its 3D graphics, and Mon for its bitmap graphics; the painting is signed by Mon) and stay under the same non-commercial terms as the rest of this project (see [NOTICE.md](../../../NOTICE.md)). The recipe is [docs/redrawing-pictures.md](../../../docs/redrawing-pictures.md).
 
 `tools/align_art.py --upload NAME OUT.png` makes the picture to upload (the original's pixels through its own palette, scaled up with nearest-neighbour to the 4:3 screen, 5 × 6 per pixel or more; a group of letterings stacked in one picture); `tools/align_art.py NAME REDRAW.png` fits the redraw onto the original (a scale in x and y and an offset) and writes it here, covering exactly the original's frame. The numbers below are its residual: the RMS colour difference (0..255) in the original's grid, the share of pixels where one picture is background and the other is not, and the correlation of the detail (1.000 = every shape in place).
 
-What is not redrawn: the textures of the twirl and the 3D scenes, the water's height and light maps, the order maps of the dissolves (`fond3.gif`, `fond7.gif`, `rip3.gif`) and the ball sprites of part 6 (`bobz.bin`), which the parts read through tables or as height maps; the remake computes those from the original.
+What is not redrawn: the textures of the twirl and the 3D scenes, the water's height and light maps, the order maps of the dissolves and the ball sprites of part 6, which the parts read through tables, as height maps or as sprites. They are upscaled instead (below).
 
 ## The pictures
 
@@ -26,3 +26,24 @@ All in ChatGPT, one conversation per upload. The lettering: "This is a W×H pixe
 - **The logo and the names (parts 1 and 2)** are drawn over the twirl and the water with index 0 transparent, through the record's palette. The redraw's grey level is the coverage of the letters' colour (palette entry 15, faded with the palette). The original's anti-aliasing against black is drawn opaque, which gives the letters a thin dark outline over the effect; the remake keeps that outline, opaque black within 0.6 original pixels of a letter.
 - **The last words (part 9)** are shown on black, faded by their palette, and the redraw is drawn the same way.
 - **The greetings, the painting and the background (parts 4 and 6)** are drawn as they are, under the parts' fades and dissolves (the fades as a scale of the redraw's colours; the dissolves through the original's order maps).
+
+## The upscaled textures
+
+The textures, maps and sprites that the parts read through tables are not drawn as they are: the twirl wraps its texture round a tunnel through its stages' palettes, the water lights its texture through `cpalcred.bin` and reads its height and light from pictures, the 3D engine maps its textures on the objects and environment-maps three of them, the dissolves threshold grey order maps, and part 6 stamps its ball sprites. A redraw would move their pixels. They are upscaled 4× instead, with Real-ESRGAN's `realesr-general-x4v3` model (BSD-3-Clause, <https://github.com/xinntao/Real-ESRGAN>), as Inside's textures are: it keeps every pixel where it is. `tools/upscale_art.py` decodes each one in the colours the demo shows it with, pads it with its own wrapped (tiling textures), mirrored (maps) or repeated edges (sprites), upscales it on the CPU and writes `tex_<name>.jpg`, or `tex_<name>.png` for a level map (16-bit grey, 65535 × level / 255 in the file's own units). Made on 15 December 2026; `tools/upscale_art.py --sheet OUT.jpg` puts a crop of each original next to its upscale.
+
+The remake still computes every colour from the original's indices and tables, as described for each part below; `--original-art` turns the upscales off with the redraws.
+
+| file | the original | where it shows | how the remake uses it |
+|---|---|---|---|
+| `tex_textdeb5.jpg`, `tex_textdeb5_textdeb.jpg`, `_textdeb2`, `_textdeb3`, `_textdeb4`, `_textdeb6`, `_textdeb7` | `textdeb5.gif`, 256 × 256, through its own palette and the six `.bin` palettes, entry 0 black | part 1's twirl | the upscale through the stage's palette, under the stage's fade. The stage palettes recolour each entry on its own (entries that are near in `textdeb5.gif`'s own colours can be far apart in a stage's), so the detail cannot be carried from one palette to another, and each palette has its own upscale |
+| `tex_bump2.jpg` | `bump2.gif`, 256 × 256, in its own 8-bit colours | part 2's water | the height field is the upscale's luminance; the colour is bump2's texels through `cpalcred.bin` at the light level and the record's palette, plus G × (upscale − bump2's own colours with the same taps), G the colour gain that `cpalcred.bin` and the palette give a change of bump2's colour at that light level: the least-squares linear fit over the texture's texels, per level and per record |
+| `tex_bumpecla.png` | `bumpecla.gif`, 256 × 256, light levels 0..63 | part 2's light cone | the light level, read continuous |
+| `tex_scene2.jpg`, `tex_scene3.jpg`, `tex_sc14b.jpg` | the 256 × 256 textures of `scenebis.3dm`, in `scene2.gif`'s palette (`sc14b.gif` is the chrome's environment map) | part 3 | the engine's textures, under its shade |
+| `tex_ref01.jpg`, `tex_ref02.jpg`, `tex_ref03.jpg`, `tex_ref05.jpg` | the textures of `cirk4.3dm`, in `ref01.gif`'s palette | part 5 | the same |
+| `tex_decor.jpg`, `tex_centre.jpg`, `tex_fond.jpg`, `tex_torti.jpg`, `tex_centref.jpg` | the textures of `poto4.3dm`, in `centre.gif`'s palette (`centref.gif` is the environment map) | part 8 | the same |
+| `tex_meduse.jpg`, `tex_reflec.jpg` | the textures of `meduse2.3dm`, in `meduse.gif`'s palette (`reflec.gif` is the environment map) | part 9 | the same |
+| `tex_fond7.png`, `tex_fond3.png` | `fond7.gif`, `fond3.gif`, 320 × 200 grey, order levels 0..255 | part 4's dissolves of the painting | the order level, read continuous, so the dissolve's edges follow smooth contours |
+| `tex_rip3.png` | `rip3.gif`, 320 × 200 grey | part 6's dissolves | the same |
+| `tex_bobz.jpg` | the five ball sprites of `bobz.bin` (15 × 13, 23 × 21 and 31 × 29 pixels), through `boite21.gif`'s palette, each extended past its outline with the nearest pixel's colour as the remake does | part 6's balls | the sprite's colour, one 128 × 128 tile per sprite, under the held palette's scale; the dome heights stay the original's |
+
+What the upscales change: the twirl's strands and the 3D textures are sharper, and their edges no longer step at the original's texels; the water's ripples are crisp and lose the white specks that the original's 256 × 256 height steps make; the balls' highlights have sharp edges instead of a blur of three pixels. The flat colour patches of the twirl (a stage palette maps neighbouring entries to quite different colours) stay: smoothing the small colour steps before the upscale (a bilateral filter) turned them into gradients, but also flattened the fine strands into smooth shapes, so the upscales are made from the texture as it is.
