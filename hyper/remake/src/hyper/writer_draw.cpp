@@ -434,7 +434,7 @@ void Drawer::blur(Ctx& c, int radius) {
     const Target* src = c.out;
     double var = 0;
     if (levels == 0) {
-        copy = c.temp(false, 1.0f, kTempFormat);
+        copy = c.tempSized(c.out->w, c.out->h, false, kTempFormat);
         copyFrame(c, *copy);
         src = copy.t;
     }
@@ -488,7 +488,7 @@ void Drawer::blur(Ctx& c, int radius) {
 
 void Drawer::wobble(Ctx& c, const Model& m, const Frame& f) {
     // copy the frame, then draw it back by bands
-    TargetPool::Lease t = c.temp(false, 1.0f, kTempFormat);
+    TargetPool::Lease t = c.tempSized(c.out->w, c.out->h, false, kTempFormat);
     copyFrame(c, *t);
     float lines[200];
     for (int y = 0; y < 200; y++) lines[y] = float(m.lines()[size_t(f.lines + y)]);
