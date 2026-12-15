@@ -15,6 +15,7 @@ inside-remake
 reve-remake
 okean-remake
 vividexp-remake
+contrast-remake
 test_music
 jizz-texdump
 jizz-textest
@@ -107,6 +108,18 @@ vividexp/re/models/**/*.jpg
 vividexp/re/models/**/*.wav
 vividexp/re/models/**/runs/
 vividexp/re/models/**/dump/
+contrast/re/*.bin
+contrast/re/*.log
+contrast/re/*.jpg
+contrast/re/*.parts
+contrast/re/dump/
+contrast/re/snaps*/
+contrast/re/unpacked/
+contrast/re/models/**/*.npy
+contrast/re/models/**/*.jpg
+contrast/re/models/**/*.wav
+contrast/re/models/**/runs/
+contrast/re/models/**/dump/
 
 # Media: videos go to YouTube, audio renders stay local
 *.mp4
