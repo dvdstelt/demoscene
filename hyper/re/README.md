@@ -26,6 +26,7 @@ python3 frames2mp4.py full.frames hyper_reference.mp4  # watch the capture (59.9
 python3 sheet.py full.frames overview.jpg --every 4    # one frame every 4 s
 python3 sheet.py full.frames sheet.jpg 1200 3000       # frames at chosen refreshes (or --pos 10:0 17:32)
 python3 run_hyper.py --load --snap snaps/f432.snap --out x --frames 700   # resume at a snapshot
+python3 run_hyper.py --load --snap snaps/f4776.snap --out x --frames 4830 --hooks models/scenes-a/hooks_frames.py   # with a scope's hooks
 ```
 
 `unpack.py` decompresses the program's objects and fixups with a Python port of PMODE/W 1.33's decompressor, checks it against the extender's own code run in unicorn, and applies the 32-bit offset fixups. The full run executes the demo instruction by instruction in unicorn at 300 M instructions per second of emulated time, with PMODE/W's DPMI and DOS services, VBE 2.0 (320x240 modes with a linear frame buffer), the VGA retrace (59.94 Hz), the PIT and the keyboard emulated in Python and a fake Gravis Ultrasound that records every register write. The video-mode menu gets '1' (320x240, 32 bits); `--mode-key` picks another mode. DOS's clock starts at 12:00:00 on 13 June 1998, which seeds the demo's random numbers the same way on every run.

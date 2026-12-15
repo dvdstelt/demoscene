@@ -249,6 +249,8 @@ def main():
     ap.add_argument('--mode-key', default='1', help='key for the video-mode menu: 1 (32 bits), 2 (24), 3 (16), '
                     '4 (15), s (the secret mode)')
     ap.add_argument('--clock', default='12:00:00', help='time of day at the start (seeds rand())')
+    ap.add_argument('--hooks', default='', help='a Python file whose install(mu, st, args) adds Unicorn hooks before '
+                    'the run (the checks in models/)')
     a = ap.parse_args()
 
     lines = 525 if abs(a.hz - 59.94) < 0.1 else 449
@@ -981,6 +983,10 @@ def main():
     mu.hook_add(UC_HOOK_INSN, on_out, None, 1, 0, UC_X86_INS_OUT)
     mu.hook_add(UC_HOOK_INTR, on_intr)
 
+    if a.hooks:                                   # extra hooks from a file (models/*/hooks_*.py)
+        hk = {'__file__': a.hooks}
+        exec(compile(open(a.hooks).read(), a.hooks, 'exec'), hk)
+        hk['install'](mu, st, a)
     eip = ENTRY
     if a.load:
         snap = pickle.load(open(a.snap, 'rb'))

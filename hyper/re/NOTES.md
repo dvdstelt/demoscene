@@ -60,7 +60,7 @@ The lyric cards are pictures of song lyrics: never transcribe their text anywher
 | 0x408b60 | `mefis.png`, `forcemao.png` |
 
    The 3DS files name their own textures (materials).
-5. The video mode menu (0x40031d): 1 = 320 x 240 32-bit, 2 = 24-bit, 3 = 16-bit, 4 = 15-bit, S = a "top secret" mode, 0 or Esc = quit. VBE 2.0 with a linear frame buffer is required. Waits for a key (the keyboard handler 0x40e7d0 on IRQ 1 keeps a table of pressed keys by scan code at 0x498818: [0x498819] Esc, [0x49881a] '1', [0x49881b] '2', [0x49881c] '3', [0x49881d] '4', [0x498823] '0', [0x498837] 'S').
+5. The video mode menu (0x40031d): 1 = 320 x 240 32-bit, 2 = 24-bit, 3 = 16-bit, 4 = 15-bit, S = a "top secret" mode that only prints a joke message, 0 or Esc = quit (in the demo itself only Esc quits). VBE 2.0 with a linear frame buffer is required. Waits for a key (the keyboard handler 0x40e7d0 on IRQ 1 keeps a table of pressed keys by scan code at 0x498818: [0x498819] Esc, [0x49881a] '1', [0x49881b] '2', [0x49881c] '3', [0x49881d] '4', [0x498823] '0', [0x498837] 'S').
 6. `delay(500)`, sets the mode (vtable +0x4), `delay(2000)`.
 7. MIDAS: set-up, `MIDASinit`, the display-synchronised timer (below), loads `hypermmx.xm` from disk (a Finnish and an English error message if it is missing), plays it.
 8. The main loop (below) until the script ends or Esc / '0'; then 0x4012d4 (shut down).
@@ -71,7 +71,7 @@ The engine draws in 32-bit colour into 320 x 240 buffers (0x4b000 bytes each). T
 
 ## Clock
 
-MIDAS 0.7's timer runs synchronised to the display: 0x40a7fc calls `MIDASsetTimerCallbacks(rate, 1, preVR 0x400e94, immVR 0x400e80, inVR 0)`, with rate = `MIDASgetDisplayRefreshRate()` in [0x45dbcc] (mHz; 59,500 if MIDAS measures 0). preVR (just before each vertical retrace) adds 1 to [0x45db9c] (refreshes since the current part's routine was set), [0x45dba0] (refreshes since the start) and [0x45dba4], calls the engine's flip (vtable +0x84) and the per-refresh routine [0x45dbb4] if one is set. immVR (right after the retrace) calls [0x45db88]. The music player runs in the same timer interrupt at the module's tempo.
+MIDAS 0.7's timer runs synchronised to the display: 0x40a7fc calls `MIDASsetTimerCallbacks(rate, 1, preVR 0x400e80, immVR 0, inVR 0x400e94)`, with rate = `MIDASgetDisplayRefreshRate()` in [0x45dbcc] (mHz; 59,500 if MIDAS measures 0). inVR (in the retrace, after the player ticks that fell due) adds 1 to [0x45db9c] (refreshes since the current part's routine was set), [0x45dba0] (refreshes since the start) and [0x45dba4], calls the engine's vtable +0x84 (empty: the page flip is VBE 4F07 at the end of each frame) and the per-refresh routine [0x45dbb4] if one is set. preVR (just before it) calls [0x45db88], which is 0. notes-core.md has the details. The music player runs in the same timer interrupt at the module's tempo.
 
 **The demo's clock is the screen refresh.** The 320 x 240 VESA modes are line-doubled 640 x 480 modes, which refresh at 59.94 Hz (25.175 MHz / (800 x 525)); the headless run emulates that rate. The program converts refreshes to seconds with 1/70 ([0x498944] = refreshes x 0.0142857143), so its authors expected 70 Hz: on a 60 Hz screen the parts that use [0x498944] run at 60/70 of their intended speed, and the music, which runs on its own tempo, does not change. The remake takes the 59.94 Hz of the capture (README, "Known differences").
 
@@ -79,7 +79,7 @@ MIDAS 0.7's timer runs synchronised to the display: 0x40a7fc calls `MIDASsetTime
 
 Per iteration:
 1. `MIDASgetPlayStatus` (0x40afac) → [0x45db50..0x45db5c] → [0x45db78] order position, [0x45db7c] pattern, [0x45db80] row, [0x45db84] sync value. When the row changed, [0x45dbb0] = refreshes since the last row change.
-2. If a sync value arrived ([0x45dbc4] set by the music callback 0x400d2c, value in [0x45dbc8], refresh in [0x45dbc0]), 0x4007af handles it: calls [0x45dbbc] with it if set, then by `sync >> 4` (table 0x400010) flashes (0x4056d0) or shakes (0x401210) whose length takes off the refreshes since the sync came.
+2. If a sync value arrived ([0x45dbc4] set by the music callback 0x400d2c, value in [0x45dbc8], refresh in [0x45dbc0]), 0x4007af handles it: calls [0x45dbbc] with it if set, then by `sync >> 4` (table 0x400010) the writer's noise, glitch blur and sprite shakes (0x4056d0) or the frame blur (0x401210), whose length takes off the refreshes since the sync came (notes-core.md, notes-writer.md).
 3. Waits until [0x45dba0] changes; [0x498948] = refreshes since the last iteration, [0x498944] = that / 70 (seconds as the authors thought).
 4. Calls the frame routine [0x45dbb8] (if none: only the engine's end of frame, vtable +0x2c).
 5. Runs every script entry whose `order * 64 + row` is at or before the current position (index [0x45db98]).
@@ -135,7 +135,7 @@ Watcom's `rand()` (0x40b182): `seed = seed * 0x41c64e6d + 0x3039; return (seed >
 | 0x40ef23 .. 0x41d000? | the engine: the 3DS loader 0x40ef23, the scene 0x4131d4 .. 0x41502c, PNG / BMP loading 0x416114 .. 0x417d4c, `malloc` / `free` 0x418bf3 / 0x418bf8, the metaballs (`beISO`) 0x419470 .. 0x419914 |
 | 0x41d000? .. 0x42b000? | MIDAS (player `gmplayer.c`, `gmpGetInformation` 0x41f2f0, XM loader, timer `dostimer.c`, mixer) |
 | 0x42b000? .. 0x42d000? | zlib 1.0.4 (inflate) |
-| 0x42f955 .. 0x432000? | MIDAS's "Gravis Ultrasound Sound Device v4.10" (structure 0x45bd18; detection reads `ULTRASND` at 0x43156e) and the other sound devices |
+| 0x42f955 .. 0x432000? | MIDAS's "Gravis Ultrasound Sound Device v4.10" (structure 0x45bce8, first function pointer at 0x45bd18; detection reads `ULTRASND` at 0x43156e) and the other sound devices |
 | 0x432000? .. 0x44e2d8 | Watcom's C and C++ run-time |
 
 ## The headless run
