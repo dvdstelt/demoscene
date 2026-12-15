@@ -7,8 +7,8 @@
 //    iteration on (the "elapsed + 1" loop at 0x11f5d). Part 2 (0x127f0) starts from the angle part 1 leaves in
 //    [0x4c784].
 //  - Lettering: a picture with index 0 transparent drawn over the frame, as 0x11dee (the logo, with the mask built
-//    at 0x11a2c) and 0x12dbf (the names) do, through the palette of the record; or its redraw (art/<name>.png), whose
-//    grey levels are looked up in the picture's own grey ramp and shown through the same palette entries 0..15.
+//    at 0x11a2c) and 0x12dbf (the names) do, through the palette of the record; or its redraw (art/<name>.png), a
+//    coverage mask of the letters in the colour of the record's palette entry 15.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -146,8 +146,11 @@ void main() {
 }
 )";
 
-// A redraw: its grey level is placed on the picture's own grey ramp (entries 0..15 of its file palette), and the
-// resulting fractional index is shown through the record's palette entries 0..15 (faded with it).
+// A redraw (art/<name>.png): white letters on black, a coverage mask at the redraw's resolution. In the original the
+// letters' anti-aliasing against black (indices 1..14) is drawn opaque over the frame, which gives them a thin dark
+// outline, and index 15 is the letters' colour. Here the redraw's grey level, relative to the ramp's top, is the
+// coverage of index 15's colour in the record's palette (faded with it), and the outline is opaque black within
+// kReach original pixels of a letter (the coverage grown by that much, read half an original pixel blurred).
 inline const char* kLetteringRedrawFS = R"(
 in vec2 lp;
 out vec4 o;
@@ -155,22 +158,20 @@ uniform sampler2D uArt;
 uniform sampler2D uPal;
 uniform vec2 uFull;       // the whole picture (pixels)
 uniform vec2 uSize;       // the part shown
-uniform float uRamp[16];  // the picture's own grey ramp, as displayed
+uniform float uTop;       // the picture's own index 15, as displayed (the redraw's white)
+uniform float uLod;       // the redraw's mipmap level of one original pixel
+const float kReach = 0.6; // the outline's width (original pixels): an original pixel that touches a letter is opaque
 void main() {
     if (lp.x >= uSize.x || lp.y >= uSize.y) discard;
-    vec4 a = texture(uArt, lp / uFull);
-    float g = luma(a.rgb);
-    float fi = 15.0;
-    for (int i = 0; i < 15; i++) {
-        if (g <= uRamp[i + 1]) {
-            fi = float(i) + clamp((g - uRamp[i]) / max(uRamp[i + 1] - uRamp[i], 1e-6), 0.0, 1.0);
-            break;
-        }
+    vec2 tc = lp / uFull;
+    float cov = clamp(texture(uArt, tc).r / max(uTop, 1e-6), 0.0, 1.0);
+    float near = 0.0;   // the coverage grown by kReach original pixels: the largest of 12 taps on a circle
+    for (int k = 0; k < 12; k++) {
+        float t = 6.2831853 * float(k) / 12.0;
+        near = max(near, textureLod(uArt, tc + kReach * vec2(cos(t), sin(t)) / uFull, max(uLod - 1.0, 0.0)).r);
     }
-    int i0 = int(floor(fi));
-    int i1 = min(i0 + 1, 15);
-    vec3 c = mix(palColor(uPal, uint(i0)), palColor(uPal, uint(i1)), fi - float(i0));
-    o = vec4(c * a.a, a.a);
+    float a = max(cov, clamp(near / max(uTop, 1e-6), 0.0, 1.0));
+    o = vec4(palColor(uPal, 15u) * cov, a);
 }
 )";
 
@@ -195,9 +196,8 @@ struct Lettering {
             redraw.set("uPal", 1);
             redraw.set("uFull", float(pic.w), float(pic.h));
             redraw.set("uSize", float(w), float(h));
-            float ramp[16];
-            for (size_t i = 0; i < 16; i++) ramp[i] = contrast::dac(pic.pal[i * 3]);
-            gl::Uniform1fv(redraw.loc("uRamp"), 16, ramp);
+            redraw.set("uTop", contrast::dac(pic.pal[15 * 3]));
+            redraw.set("uLod", std::log2(std::max(1.0f, float(art->w) / float(pic.w))));
             redraw.set("uRect", x, y, float(w), float(h));
         } else {
             indexed.use();
