@@ -19,7 +19,7 @@ How long these set-ups take depends on the CPU (here 100 M instructions per seco
 | entry | records | time (s) | mode | music | on screen |
 |---|---|---|---|---|---|
 | 0x5b4bc | 211..4167 | 3.01..69.54 | A, 320x200 | 00:01..12:3d | a dark blue background with huge blurred letters; streams of white particles fly in 3D, gather into the word "orange" (from about 0b:00) and into a bar, and scatter; captions "You am I" and "See the Robot inside" fade in and out; it fades out |
-| 0x5e143 | 4168..5932 | 69.56..99.10 | B, 320x240 mode X | 12:3d..1a:3e | a twisting tunnel mapped with the 64x64 texture, recoloured over time (purple, grey, green, brown), captions from a word list ("neurologicity", ... "underestimation") |
+| 0x5e143 | 4168..5932 | 69.56..99.10 | B, 320x240 mode X | 12:3d..1a:3e | a twisting, folded tunnel of generated light patterns, recoloured over time (purple, grey, green, brown), captions from a word list ("neurologicity", ... "underestimation") |
 | 0x63069 | 5933..7593 | 99.12..126.92 | B | 1a:3e..22:21 | a voxel landscape in browns and greys, flown over fast, with a brown band above and below |
 | 0x61640 | 7594..9455 | 126.93..158.23 | A | 22:21..2b:00 | greetings in large letters fading in and out over a brown cloud texture: "Amen CNCD Complex Halcyon Hirmu NoooN Parallax Stellar", then "Coma Darkzone Jamm Karma MFX Sonic Clique Zuul Desing Xes" |
 | 0x675a5 | 9456..11216 | 158.25..187.72 | B | 2b:00..33:00 | a smooth bent tunnel with soft coloured highlights, captions "float Robot float", "and the Robot floats", "let it float", "it floats back to you", "duplication process", "human robots", "you am I", "you am the Robot" |
