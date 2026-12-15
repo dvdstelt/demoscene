@@ -37,7 +37,7 @@ a = ap.parse_args()
 
 pw, ph = map(int, a.panel.split('x'))
 data = np.memmap(a.frames, dtype=np.uint8, mode='r')
-assert bytes(data[:8]) == b'OXYGFRM1', 'not a Contrast capture'
+assert bytes(data[:8]) == b'CNTRFRM1', 'not a Contrast capture'
 W, H, RECORD, HEADER = struct.unpack('<IIII', bytes(data[8:24]))
 nrec = (len(data) - HEADER) // RECORD
 ticks = {}

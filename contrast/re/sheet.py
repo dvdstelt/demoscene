@@ -6,7 +6,7 @@ usage: python3 sheet.py full.frames out.jpg f1 f2 ...            these records (
                                                                 (labels: frame, time, order:row, part)
        python3 sheet.py full.frames out.jpg --pos 3:0 5:32 ...  the first frame at or after these music positions
 
-.frames: 24-byte header (b'OXYGFRM1', <IIII: width 320, height 200, record bytes 64768, header bytes 24), then per
+.frames: 24-byte header (b'CNTRFRM1', <IIII: width 320, height 200, record bytes 64768, header bytes 24), then per
 screen refresh (70.086 Hz) the 64,000 bytes of VGA memory and the 768-byte DAC (6 bits per entry). Record k is
 frame k of the .ticks (--frame0 for a run resumed from a snapshot).
 In Python: raw, n = open_frames(path); rgb(raw, k) -> (200, 320, 3) uint8; read_ticks(path) -> {frame: row}.
@@ -22,7 +22,7 @@ W, H, REC, HDR = 320, 200, 64768, 24
 
 def open_frames(path):
     raw = np.memmap(path, dtype=np.uint8, mode='r')
-    assert bytes(raw[:8]) == b'OXYGFRM1', bytes(raw[:8])
+    assert bytes(raw[:8]) == b'CNTRFRM1', bytes(raw[:8])
     w, h, rec, hdr = struct.unpack('<IIII', bytes(raw[8:24]))
     assert (w, h, rec, hdr) == (W, H, REC, HDR)
     return raw, (len(raw) - HDR) // REC

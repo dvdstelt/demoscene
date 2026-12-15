@@ -27,7 +27,7 @@ instructions; port reads see the time at the start of the slice. Interrupt handl
 retrace wait inside a handler lets time pass.
 
 Outputs (prefix --out):
-  <out>.frames  header b'OXYGFRM1' + <IIII: width 320, height 200, record bytes 64768, header bytes 24; then per
+  <out>.frames  header b'CNTRFRM1' + <IIII: width 320, height 200, record bytes 64768, header bytes 24; then per
                 screen refresh, at the start of the first displayed line after its retrace, the 64,000 bytes of VGA
                 memory and the 768 bytes of the DAC (6 bits per entry). Record k is written at program time
                 (k + 1) / 70.086 s and shown from then on.
@@ -850,7 +850,7 @@ def main():
 
     frames = None if a.no_frames else open(a.out + '.frames', 'wb')
     if frames is not None:
-        frames.write(b'OXYGFRM1' + struct.pack('<IIII', W, H, 64768, 24))
+        frames.write(b'CNTRFRM1' + struct.pack('<IIII', W, H, 64768, 24))
     ticks = open(a.out + '.ticks', 'w')
     ticks.write('# frame time_s order row frames part line irqs eip\n')
     snap_frames = {int(x) for x in a.snap_at.split(',') if x}
