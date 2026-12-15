@@ -49,6 +49,7 @@ meets clone, 320×200 in true colour).
 | [**Vivid Experiment**](vividexp/) | Doomsday | Assembly '96, August 1996 | PC demo, 3rd in the PC demo competition | [remake](vividexp/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn pictures, photos, lettering and names |
 | [**Contrast**](contrast/) | Oxygene | Saturne Party '96, April 1996 | PC demo, winner of the PC demo competition | [remake](contrast/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn logo, names, greetings and pictures and upscaled textures |
 | [**You Am I You Am The Robot**](robot/) | Orange | The Gathering '96, April 1996 | 64k intro, winner of the PC 64k intro competition | [remake](robot/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn font and logo and an upscaled texture |
+| [**Hyperventilation**](hyper/) | Byterapers Inc | Remedy '98, June 1998 | PC demo, 2nd in the PC demo competition | [remake](hyper/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn photos, a painting, titles and names and upscaled textures |
 
 303 and Paper were coded by Statix, with music by Vic of Acme. JIZZ was coded by Jace, with music by Probe and a
 vector engine by Nix. STARS was coded by KARL and BARTi, with pictures by RA and music by Groo. DOPE was coded by
@@ -157,6 +158,7 @@ dune, font and graphics by der piipo, the player by Phantom (Oskari Tammelin), t
 *Vivid Experiment* is by Doomsday: code by Doom and MRI, graphics by Dice and Damac, music by Wode and Swallow, the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran.
 *Contrast* is by Oxygene: code by Oxbab, 3D graphics by Spiral and Mon, pictures by Mon, music by Clawz of Impact, the MIDAS Sound System by Sahara Surfers, DOS/4GW by Rational Systems.
 *You Am I You Am The Robot* is by Orange: code and music by dune, graphics by der piipo, project management by lemming, the player by Phantom (Oskari Tammelin), PMODE by Tran.
+*Hyperventilation* is by Byterapers Inc: code by Mr.Sex and Gurdan, graphics by Mistral, Mike and Jate, music by Yolk and Legend of CNCD, the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran; it shows photographs of ABBA.
 The originals and everything in them
 remain theirs; the redrawn pictures are derived from their artists' work and stay under the same non-commercial
 terms. This project is a non-commercial tribute, not affiliated with them. See
