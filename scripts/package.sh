@@ -192,36 +192,40 @@ fi
 
 # ---------------------------------------------------------------- redrawn pictures
 # Every remake looks for an art folder next to the program (findArt in src/main.cpp); 303's also has
-# art/video/<CLIP>/ with the restored video frames.
+# art/video/<CLIP>/ with the restored video frames. A remake without redraws has no art folder, and its download has
+# none either.
 art=$repo/$demo/remake/art
-[ -f "$art/README.md" ] || die "$art/README.md not found"
-mkdir -p "$stage/art"
-n=0
-for f in "$art"/*.png "$art"/*.jpg; do
-    [ -f "$f" ] || continue
-    cp "$f" "$stage/art/"; n=$((n + 1))
-done
-[ "$n" -gt 0 ] || die "no pictures in $art"
-if [ -d "$art/video" ]; then
-    cp -r "$art/video" "$stage/art/"
-fi
-text "$art/README.md" "$stage/art/README.md"
-art_note='
+art_note=''
+if [ -d "$art" ]; then
+    [ -f "$art/README.md" ] || die "$art/README.md not found"
+    mkdir -p "$stage/art"
+    n=0
+    for f in "$art"/*.png "$art"/*.jpg; do
+        [ -f "$f" ] || continue
+        cp "$f" "$stage/art/"; n=$((n + 1))
+    done
+    [ "$n" -gt 0 ] || die "no pictures in $art"
+    if [ -d "$art/video" ]; then
+        cp -r "$art/video" "$stage/art/"
+    fi
+    text "$art/README.md" "$stage/art/README.md"
+    art_note='
 The pictures
 ------------
 The "art" folder holds high-resolution redraws of the original'"'"'s hand-drawn pictures: AI redraws made from the
 original pictures and faithful to them (art'"$sep"'README.md says how each was made and names its artist). The remake
 shows them by default; start it with --original-art to see the original pixels instead.
 '
-if [ -d "$art/video" ]; then
-    art_note="$art_note"'The "art'"$sep"'video" folder holds the video clips restored at high resolution with an AI video model;
+    if [ -d "$art/video" ]; then
+        art_note="$art_note"'The "art'"$sep"'video" folder holds the video clips restored at high resolution with an AI video model;
 --original-art shows the original frames as well.
 '
-fi
-if ls "$art"/tex_*.* >/dev/null 2>&1; then
-    art_note="$art_note"'The tex_* pictures are 4x upscales of textures that the effects read through their tables; the remake adds
+    fi
+    if ls "$art"/tex_*.* >/dev/null 2>&1; then
+        art_note="$art_note"'The tex_* pictures are 4x upscales of textures that the effects read through their tables; the remake adds
 their detail to the colours it computes from the original'"'"'s, and --original-art turns them off as well.
 '
+    fi
 fi
 
 # ---------------------------------------------------------------- README
