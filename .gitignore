@@ -17,6 +17,7 @@ okean-remake
 vividexp-remake
 contrast-remake
 robot-remake
+hyper-remake
 test_music
 jizz-texdump
 jizz-textest
@@ -137,6 +138,19 @@ robot/re/models/**/dump/
 robot/re/models/**/*.lst
 robot/re/models/**/dis_*.txt
 robot/re/models/core/printer.txt
+hyper/re/*.bin
+hyper/re/*.log
+hyper/re/*.jpg
+hyper/re/*.script
+hyper/re/dump/
+hyper/re/snaps*/
+hyper/re/unpacked/
+hyper/re/models/**/*.npy
+hyper/re/models/**/*.jpg
+hyper/re/models/**/*.png
+hyper/re/models/**/*.wav
+hyper/re/models/**/runs/
+hyper/re/models/**/dump/
 
 # Media: videos go to YouTube, audio renders stay local
 *.mp4
