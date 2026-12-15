@@ -1,0 +1,71 @@
+refresh k starts at full.ticks time t_k; lines: mode A 524 per refresh (retrace 442..443), mode B 527 (retrace 490..491)
+
+5b4bc (A): entered 211:402.8, install 211:415.3, load 212:444.0, first callback F = 213; 3954 callbacks, lines 442.00..442.03, refreshes with other than one: [] [3038]
+    exit: restore at 4168:170.95 after callback 3954, position seen 18:61
+    exit row 18:61 (tick 3466, 69.563305 s) in refresh 4168 line 127.88; X - that refresh = 0
+    exit test (once per frame) at lines 150.61..416.07 (median 180.71)
+    records 211..4167: image n - (k - F): {-2: 27, -1: 1138, 0: 2789}; DAC n - image n: {0: 71, 1: 3820, 2: 63}; torn: 0
+    records up to F (image n): [(211, None), (212, None), (213, None)]
+    missed retraces: 63 with a GUS handler across the retrace, 0 after a draw that ended after the retrace
+    retraces the main loop missed: 63 [383, 424, 520, 561, 657, 698, 794, 835, 931, 972, 1068, 1109]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(383, (151, -2.142, 0.233)), (424, (187, -0.478, 0.785)), (520, (271, -2.202, 1.551)), (561, (307, -0.538, 2.097))]
+      records off the rule: 1165, first [(384, -1), (425, -1), (521, -1), (562, -1), (658, -1), (699, -1), (795, -1), (836, -1), (932, -1), (973, -1)]
+5e143 (B): entered 4168:185.2, install 4168:292.2, load 4169:492.0, first callback F = 4170; 1764 callbacks, lines 490.00..490.00, refreshes with other than one: [] []
+    exit: restore at 5933:492.00 after callback 1764, position seen 26:62
+    exit row 26:62 (tick 5005, 99.112105 s) in refresh 5932 line 364.40; X - that refresh = 1
+    exit test (once per frame) at lines 492.00..492.00 (median 492.00)
+    records 4168..5932: image n - (k - F): {-1: 172, 0: 1591}; DAC n - image n: {0: 96, 1: 1535, 2: 132}; torn: 0
+    records up to F (image n): [(4168, None), (4169, None), (4170, 0)]
+    missed retraces: 99 with a GUS handler across the retrace, 35 after a draw that ended after the retrace
+    retraces the main loop missed: 134 [4178, 4199, 4219, 4226, 4274, 4281, 4288, 4309, 4329, 4336, 4343, 4384]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(4178, (3475, -6.152, 0.091)), (4199, 'slow'), (4219, (3511, -1.57, 4.678)), (4226, (3517, -3.597, 2.823))]
+      records off the rule: 172, first [(4179, -1), (4199, -1), (4200, -1), (4220, -1), (4227, -1), (4275, -1), (4282, -1), (4289, -1), (4309, -1), (4310, -1)]
+63069 (B): entered 5933:498.3, install 5933:498.3, load 5935:492.0, first callback F = 5936; 1659 callbacks, lines 490.00..490.00, refreshes with other than one: [] []
+    exit: restore at 7594:492.00 after callback 1659, position seen 34:33
+    exit row 34:33 (tick 6454, 126.932905 s) in refresh 7593 line 503.21; X - that refresh = 1
+    exit test (once per frame) at lines 492.00..492.00 (median 492.00)
+    records 5933..7593: image n - (k - F): {-1: 114, 0: 1544}; DAC n - image n: {0: 108, 1: 1439, 2: 111}; torn: 0
+    records up to F (image n): [(5933, None), (5934, None), (5935, None), (5936, 0)]
+    missed retraces: 109 with a GUS handler across the retrace, 2 after a draw that ended after the retrace
+    retraces the main loop missed: 111 [5939, 5980, 5987, 6001, 6035, 6042, 6049, 6056, 6090, 6097, 6104, 6111]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(5939, (5011, -6.018, 3.679)), (5980, (5047, -1.436, 7.041)), (5987, (5053, -3.464, 3.544)), (6001, (5065, -7.518, 2.251))]
+      records off the rule: 114, first [(5940, -1), (5981, -1), (5988, -1), (6002, -1), (6036, -1), (6043, -1), (6050, -1), (6057, -1), (6091, -1), (6098, -1)]
+61640 (A): entered 7594:499.6, install 7600:56.1, load 7601:444.0, first callback F = 7602; 1854 callbacks, lines 442.00..442.00, refreshes with other than one: [] []
+    exit: restore at 9456:93.47 after callback 1854, position seen 43:0
+    exit row 43:00 (tick 8083, 158.228905 s) in refresh 9454 line 431.49; X - that refresh = 2
+    exit test (once per frame) at lines 90.22..355.63 (median 93.47)
+    records 7594..9455: image n - (k - F): {-1: 70, 0: 1783}; DAC n - image n: {0: 73, 1: 1710, 2: 70}; torn: 0
+    records up to F (image n): [(7594, None), (7595, None), (7596, None), (7597, None), (7598, None), (7599, None), (7600, None), (7601, None), (7602, None)]
+    missed retraces: 71 with a GUS handler across the retrace, 0 after a draw that ended after the retrace
+    retraces the main loop missed: 71 [7632, 7639, 7646, 7653, 7680, 7687, 7694, 7721, 7769, 7776, 7817, 7858]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(7632, (6487, -1.225, 6.5)), (7639, (6493, -3.75, 3.258)), (7646, (6499, -6.276, 0.207)), (7653, (6505, -8.802, 0.298))]
+      records off the rule: 70, first [(7633, -1), (7640, -1), (7647, -1), (7654, -1), (7681, -1), (7688, -1), (7695, -1), (7722, -1), (7770, -1), (7777, -1)]
+675a5 (B): entered 9456:113.3, install 9456:119.6, load 9457:492.0, first callback F = 9458; 1759 callbacks, lines 490.00..490.00, refreshes with other than one: [] []
+    exit: restore at 11217:356.62 after callback 1759, position seen 51:0
+    exit row 51:00 (tick 9619, 187.720105 s) in refresh 11215 line 435.52; X - that refresh = 2
+    exit test (once per frame) at lines 12.59..521.47 (median 309.87)
+    records 9456..11216: image n - (k - F): {-1: 206, 0: 1552}; DAC n - image n: {0: 78, 1: 1531, 2: 149}; torn: 0
+    records up to F (image n): [(9456, None), (9457, None), (9458, None)]
+    missed retraces: 82 with a GUS handler across the retrace, 52 after a draw that ended after the retrace
+    retraces the main loop missed: 134 [9475, 9489, 9496, 9503, 9509, 9516, 9551, 9564, 9571, 9585, 9606, 9619]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(9475, 'slow'), (9489, 'slow'), (9496, 'slow'), (9503, 'slow')]
+      records off the rule: 206, first [(9475, -1), (9476, -1), (9489, -1), (9490, -1), (9496, -1), (9497, -1), (9503, -1), (9504, -1), (9510, -1), (9517, -1)]
+6a942 (A): entered 11217:499.6, install 11222:504.3, load 11224:444.0, first callback F = 11225; 849 callbacks, lines 442.00..442.00, refreshes with other than one: [] []
+    exit: restore at 12074:93.47 after callback 849, position seen 54:58
+    exit row 54:58 (tick 10369, 202.139305 s) in refresh 12073 line 105.22; X - that refresh = 1
+    exit test (once per frame) at lines 90.23..280.02 (median 93.47)
+    records 11217..12073: image n - (k - F): {-1: 26, 0: 822}; DAC n - image n: {0: 26, 1: 796, 2: 26}; torn: 0
+    records up to F (image n): [(11217, None), (11218, None), (11219, None), (11220, None), (11221, None), (11222, None), (11223, None), (11224, None), (11225, None)]
+    missed retraces: 26 with a GUS handler across the retrace, 0 after a draw that ended after the retrace
+    retraces the main loop missed: 26 [11237, 11271, 11278, 11319, 11360, 11367, 11408, 11456, 11497, 11545, 11552, 11593]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(11237, (9637, -5.399, 1.559)), (11271, (9667, -1.209, 1.546)), (11278, (9673, -3.735, 1.637)), (11319, (9709, -2.071, 0.557))]
+      records off the rule: 26, first [(11238, -1), (11272, -1), (11279, -1), (11320, -1), (11361, -1), (11368, -1), (11409, -1), (11457, -1), (11498, -1), (11546, -1)]
+6b3a4 (A7): entered 12074:105.9, install 12075:284.8, load 12076:444.0, first callback F = 12077; 2780 callbacks, lines 442.00..442.00, refreshes with other than one: [] []
+    exit: restore at 14857:68.55 after callback 2780, position seen 67:38
+    exit test (once per frame) at lines 66.04..243.03 (median 68.55)
+    records 12074..14856: image n - (k - F): {-3: 56, -2: 1361, -1: 1361}; DAC n - image n: {0: 59, 2: 2607, 3: 112}; torn: 1164
+    records up to F (image n): [(12074, None), (12075, None), (12076, None), (12077, None)]
+    missed retraces: 83 with a GUS handler across the retrace, 1334 after a draw that ended after the retrace
+    retraces the main loop missed: 1418 [12078, 12080, 12082, 12084, 12086, 12088, 12090, 12092, 12093, 12095, 12097, 12099]; not explained by a GUS handler covering the retrace: []
+      e.g. (refresh, (tick, handler start - retrace start ms, handler end - retrace end ms)): [(12078, 'slow'), (12080, 'slow'), (12082, 'slow'), (12084, 'slow')]
+      records off the rule: 2778, first [(12079, -1), (12080, -2), (12081, -1), (12082, -2), (12083, -1), (12084, -2), (12085, -1), (12086, -2), (12087, -1), (12088, -2)]
