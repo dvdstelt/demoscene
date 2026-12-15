@@ -69,3 +69,5 @@ The textures, maps and sprites the parts read through palettes, tables or as map
 | `tex_morbump` | the bump map (heights); `Bump.png` is the same file as `MORBUMP.PNG` | blob, metamap |
 
 The remake still computes every colour from the original's texels as the original does and adds only the upscale's detail; `--original-art` turns the upscales off with the redraws.
+
+The particle sprite is the exception: it is a 16 × 16 cone, a straight ramp of about 45 levels per texel up to a top of two texels. The model made it a flat disc with steps (9 % of its pixels at 250 or more, against 1 % in the original), which made hallu's comet look like a string of bubbles, so `tex_particle` is a bicubic 4× interpolation of the original, made by the same tool.

@@ -42,9 +42,10 @@ for n in ['0FLOOR', '0IKKUNA', '0REUNA', '6', 'Ball', 'Ballmid', 'Doom', 'ENVGRE
           'KUVIO', 'laatta', 'LATTIA', 'MARMORI2', 'MORENV', 'MORMAP', 'MOYKYENV', 'MOYKYMAP', 'Orionmos', 'PLATE',
           'PYLVAS', 'RAKO', 'RUOHO', 'SEINA', 'SEINA2']:
     TEXTURES[n.lower()] = dict(file=n + '.png', kind='colour', pad='wrap')
-# the flare system's sprites (notes-engine.md)
-for n in ['Glow', 'Particle']:
-    TEXTURES[n.lower()] = dict(file=n + '.png', kind='colour', pad='edge')
+# the flare system's sprites (notes-engine.md); the particle is a 16 x 16 cone, a straight ramp of about 45 levels
+# per texel to a 2-texel top, which the model turns into a flat disc with steps, so it is interpolated (bicubic)
+TEXTURES['glow'] = dict(file='Glow.png', kind='colour', pad='edge')
+TEXTURES['particle'] = dict(file='Particle.png', kind='colour', pad='edge', method='cubic')
 # the 2D parts' textures, read through their palettes at wrapping texel coordinates (notes-fx2d.md section 8);
 # MEFIS.PNG is the same file as forcemap.png, so mefis uses forcemap's upscale
 for n in ['forcemap', 'FORCEMAO', 'holemap0', 'holemap1', 'mulju00a', 'mulju00b']:
@@ -84,6 +85,16 @@ def upscale(model, scale, img, pad):
     return y[PAD * scale:-PAD * scale, PAD * scale:-PAD * scale]
 
 
+def interpolate(scale, img, pad):
+    """a smooth 4x upscale (bicubic) with the same padding and pixel alignment as the model's"""
+    x = np.pad(img, ((PAD, PAD), (PAD, PAD), (0, 0)), mode=pad)
+    h, w = x.shape[:2]
+    y = np.stack([np.array(Image.fromarray(x[..., k].astype(np.float32), 'F').resize((w * scale, h * scale),
+                                                                                    Image.BICUBIC))
+                  for k in range(x.shape[2])], axis=2)
+    return np.clip(y, 0, 1)[PAD * scale:-PAD * scale, PAD * scale:-PAD * scale]
+
+
 def path_of(name):
     t = TEXTURES[name]
     if t['kind'] == 'level':
@@ -95,6 +106,10 @@ def path_of(name):
 def make(model, scale, name):
     t = TEXTURES[name]
     src, alpha = decode(t)
+    if t.get('method') == 'cubic':
+        y = interpolate(scale, src, t['pad'])
+        a = None if alpha is None else interpolate(scale, np.repeat(alpha[..., None], 3, axis=2), t['pad']).mean(2)
+        return y, a
     y = upscale(model, scale, src, t['pad'])
     if y.shape[:2] != (src.shape[0] * scale, src.shape[1] * scale):
         sys.exit('%s: the upscale is %dx%d' % (name, y.shape[1], y.shape[0]))
