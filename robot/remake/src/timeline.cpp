@@ -26,6 +26,9 @@ std::vector<Cue> buildTimeline(Ctx& c) {
         q.end = p.end;
         q.vgaH = p.modeX ? 240.0f : 200.0f;
         if (i < std::size(kCaptureFirst)) q.captureStart = kCaptureFirst[i];
+        // the capture has no callback in refresh 3038 (part 1; the emulator's quantum, notes-core.md 5.2): its records
+        // from 3039 on are a callback behind
+        if (p.entry == 0x5b4bc) q.captureMissed = 3038;
         // part 3 (0x63069): main has cleared video memory and the part's set-up writes its palette 0x3970a at full
         // brightness, so its first set-up records show entry 0, dark brown, until its first draw writes the palette
         // scaled by the fade in (0) in refresh F - 1

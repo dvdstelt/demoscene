@@ -424,7 +424,7 @@ int main(int argc, char** argv) {
                 const Cue* q = &demo.cues().front();
                 for (const Cue& c : demo.cues())
                     if (v >= c.captureStart - (c.start - c.enter)) q = &c;
-                r = v - q->captureStart + q->start;
+                r = q->fromCapture(v);
             }
             readFrame(demo.render(r), px);
             char name[512];

@@ -76,9 +76,18 @@ int Ctx::positionAtDraw(int n) const {
     return schedule->positionAtTime(schedule->clock.at(k, (schedule->clock.isModeX(k) ? kRetraceX : kRetraceA) + 2.0));
 }
 
+double Cue::toCapture(double r) const {
+    const double k = r - start + captureStart;
+    return captureMissed > 0 && k >= captureMissed ? k + 1 : k;
+}
+
+double Cue::fromCapture(double k) const {
+    return k - captureStart + start - (captureMissed > 0 && k > captureMissed ? 1 : 0);
+}
+
 int Ctx::captureRecord(double r) const {
     if (!cue || cue->captureStart <= 0) return int(std::lround(r));
-    return int(std::lround(r - cue->start + cue->captureStart));
+    return int(std::lround(cue->toCapture(r)));
 }
 
 // ---------------------------------------------------------------- ctx

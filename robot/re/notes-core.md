@@ -393,14 +393,14 @@ All captions are drawn with the shared printer (section 7) in der piipo's font. 
 The loop sets `[0xae8]` = 0x4b22b ("You am I") before its first frame; the callback sets 0x4b234 ("See the Robot inside") from pattern 0x0f on. The printer renders into the line buffer every frame (`[0xaf4]` = 0); the blend copy ORs it onto rows 180..199, so the text pixels are indices 64 L + background (L = 1..3, the font level). The caption is visible only through the palette: entry 64 L + i = (base[i] x (64 - b) + 63 b) >> 6 with b = (21 L x f) >> 8, f = `[0x3fec4]` (0..256), stepped in the callback (0x5bb50):
 
 ```c
-if (pattern >= 0x0b && f < 256) f += 1;
+if (pattern >= 0x0b && pattern < 0x0d && f < 256) f += 1;    // 0x5bb43: skipped from 0x0d on
 if (pattern >= 0x0d && pattern < 0x0f && f > 0) f -= 2;
 if (pattern == 0x0f) [0xae8] = 0x4b234;
 if (pattern >= 0x0f && pattern < 0x11 && f < 256) f += 1;
 if (pattern >= 0x11 && f > 0) f -= 2;
 ```
 
-Net: +1 per callback in patterns 0b..0c, -1 in 0d..0e, +2 in 0f..10, -1 from 11 (at 0 it alternates between 0 and -1, a darkening of 1/64 at most). Captured (`fades.py`, `printer.py`): "You am I" is in the line buffer in records 214..3302, fades in from 0b:00 (refresh 2425) to full at 0c:0a (2680), out from 0d:00 (2863) to 0 at 0e:0a (3118); "See the Robot inside" in records 3303..4167, in from 0f:00 (3301) to full at 0f:25 (3428), out from 11:00 (3740) to 0 at 12:0a (3994).
+Net: +1 per callback up to 256 in patterns 0b..0c and 0f..10, -2 down to 0 in 0d..0e and from 11 (an odd f would end at -1, a darkening of 1/64 at most). The part 1 model of notes-particles.md section 5, which reproduces every DAC byte of the capture, has the same steps. "You am I" is in the line buffer in records 214..3302, fades in from 0b:00 (refresh 2425) to full at 0c:0a (2680) and out from 0d:00 (2863) to 0 about 128 callbacks later (2991); "See the Robot inside" is in records 3303..4167, in from 0f:00 (3301) to full about 256 callbacks later (3557) and out from 11:00 (3740) to 0 about 128 callbacks later (3868).
 
 ### 6.2 Part 2 (0x5e143): the word list on rows 200..219
 

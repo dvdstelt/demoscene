@@ -207,6 +207,10 @@ struct Cue {
     Vec3 setup;               // the colour of records enter..setupEnd-1 (black after them until start)
     double setupEnd = 0;
     double captureStart = 0;  // F in the capture (robot/re/notes-core.md 5.4), for captureRecord
+    double captureMissed = 0; // a refresh in which the capture has no callback of the part (0: none)
+    // The capture's record that shows the frame of remake record r, and back (r of capture record k).
+    double toCapture(double r) const;
+    double fromCapture(double k) const;
 };
 std::vector<Cue> buildTimeline(Ctx& c);
 // The record shown when the intro ends (the music stops and the program sets text mode).
