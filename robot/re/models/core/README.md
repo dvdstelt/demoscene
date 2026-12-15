@@ -19,4 +19,4 @@ Run from `robot/re` inside the toolbox (`toolbox run -c acme303 python3 models/c
 | `grid.py` | the refresh grid: all record start times of `full.ticks` from the per-mode refresh lengths (largest difference below 1 µs); lists the mode switches |
 | `fades.py` | replays part 1's caption fade `[0x3fec4]` from the callbacks of `runs/p1.ev` |
 
-Images, listings (`*.lst`) and `runs/` are git-ignored (made from the original); the scripts, the README and the text outputs (`rows.txt`, `record_clock.txt`, `clock.txt`, `printer.txt`, `printer_summary.txt`) are not.
+Images, listings (`*.lst`), `runs/` and the per-record `printer.txt` (335 KB; `printer.py` writes it again) are git-ignored (made from the original); the scripts, the README and the other text outputs (`rows.txt`, `record_clock.txt`, `clock.txt`, `printer_summary.txt`) are not.
