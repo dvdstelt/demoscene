@@ -64,7 +64,7 @@ The tunnel is an ellipse **twice as wide as tall** on the square-pixel mode X sc
 
 **The depth** of ring R is v = floor(7680 / (floor((R - 1)/2) + 19)) mod 256, continuously v = 15360 / (R + 37); the parts use d = byte0 >> 1 (0..127). For R <= 24 (an ellipse of 24x12 pixels around the centre) v is 256 or more and wraps: d jumps from 123 (R = 25) to 0 (R = 24 and 23), so the vanishing point has a small inner disc whose pattern does not continue the outer one. Where the angle passes 255 (rings with R >= 32, at the end of the sweep; what is not hidden under the pixels the start of the sweep already took is a sliver at most 0.02 rad wide just left of straight down) the depth byte is one larger.
 
-**The angle** is floor(R/256 + k/8) mod 256: 256 θ / 6.324556 + R / 256. A full turn covers 0..254.3 instead of 0..256, so along the ray straight down from the centre (θ = 0) the angle jumps from 254.3 (+R/256) back to 0 (+R/256): a seam where the tables' patterns step by 1.7 angle units. The R/256 term twists the angle by up to 2.4 units at the corners.
+**The angle** is floor(R/256 + k/8) mod 256: 256 θ / 6.324556 + R / 256. A full turn of the parameter covers 0..254.3 instead of 0..256, but the table has no seam: the ring plotter reads y at index 2k and x at (2k + 0x400) & 0xfff, so x runs at the angle θ' + δ, with δ = 1024 w - π/2 = +0.0103 before x's index wraps (θ' < 3072 w, the left of the screen) and δ - (4096 w - 2π) = -0.0310 after it (w = 2π / 4069.21, the cosine's step). That wrap closes the turn: in the table the angle runs 255, 0, 1 straight down. Where x decides the direction (top and bottom) the plotted angle is θ' + δ, where y does (left and right) it is θ', so the angle of a pixel at direction θ is that of the parameter θ' = θ - δ(θ) cos²θ. The R/256 term twists the angle by up to 2.4 units at the corners.
 
 **Which sample a pixel keeps**: the first ring (smallest R) that lands in the pixel, and on it the first k. Compared with the pixel centre, the stored ring is smaller by 2.3 on average (standard deviation 1.6; a ring step is half a pixel across and a quarter pixel down), the stored angle sample lies within 0.012 rad of the centre's direction. Compared with the continuous formulas below at the pixel centre, the stored angle byte is 0.53 lower on average (the floor) with standard deviation 0.55, the halved depth byte 0.17 lower with standard deviation 0.48 (pixels with R > 40; `tunnel_table.py`).
 
@@ -72,13 +72,14 @@ The tunnel is an ellipse **twice as wide as tall** on the square-pixel mode X sc
 
 ```
 a = 2 (x - 160);  b = 4 (y - 100);  e = 0.0125;  f = 1 + e;  q = f*f - 2*e*e
-R = (-e (a - b) + sqrt(e*e (a - b)^2 + q (a*a + b*b))) / q        // inverse of the drifted ellipse (δ ignored)
+R = (-e (a - b) + sqrt(e*e (a - b)^2 + q (a*a + b*b))) / q        // inverse of the drifted ellipse
 θ = atan2(a - e R, b + e R) mod 2π                                  // 0 = down, π/2 = right
-u = 256 θ / 6.324556 + R / 256                                      // angle coordinate, used mod 256
+θ' = θ - δ(θ) cos²θ                                                 // δ = +0.0103 for θ' < 3072 w, else -0.0310
+u = 256 θ' / 6.324556 + R / 256                                     // angle coordinate, used mod 256
 d = (15360 / (R + 37) mod 256) / 2                                  // depth coordinate after part 2's halving, 0..128
 ```
 
-Without the drift (R = sqrt(a² + b²), θ = atan2(a, b)) the ellipse is symmetric; the difference is at most 4 pixels at the corners. The seam at θ = 0, the inner disc (R <= 24) and the 2:1 ellipse are part of the original's look and come out of these formulas; a remake that wants the seam closed would use 256 θ / 2π, which changes the angular scale by 0.65%.
+Without the drift (R = sqrt(a² + b²), θ = atan2(a, b)) the ellipse is symmetric; the difference is at most 4 pixels at the corners. Against the exact table, the angle of this form errs by -0.03 on average with standard deviation 0.21 and is continuous straight down; without the δ term the error has standard deviation 0.47 and a seam of 1.7 units straight down (+1.15 / -0.46 on either side), which the table and the capture do not have. The inner disc (R <= 24) and the 2:1 ellipse are part of the original's look and come out of these formulas.
 
 ### 0.2 Each part's cosine table and its looping bug
 
