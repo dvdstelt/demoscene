@@ -183,6 +183,7 @@ struct Ctx {
     Shader imageShader, flatShader;
     PictureStore* pictures = nullptr;
     Overlay* overlay = nullptr;
+    bool drawOverlay = true;               // false: --no-overlay (the zoom pulse stays)
     std::map<std::type_index, std::shared_ptr<void>> shared_;
     TargetPool pool;
     std::map<std::string, std::unique_ptr<Scene>>* scenes = nullptr;
@@ -194,6 +195,7 @@ public:
     struct Options {
         std::string artDir;   // the redraws (empty: none)
         bool art = true;      // false: --original-art
+        bool overlay = true;  // false: --no-overlay, for comparing a part with its model
     };
     bool init(const HyperExe& exe, const Soundtrack& music, int w, int h, const Options& o, std::string* err);
     void resize(int w, int h);

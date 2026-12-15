@@ -121,7 +121,7 @@ void Ctx::renderFrame(double r, Target& t, int maxDepth) {
             seg = s;
             t.bind();
         }
-        if (overlay) {
+        if (overlay && drawOverlay) {
             depth++;
             overlay->render(*this, r);
             depth--;
@@ -244,6 +244,7 @@ bool Demo::init(const HyperExe& exe, const Soundtrack& music, int w, int h, cons
     }
     overlay_ = makeOverlay();
     ctx.overlay = overlay_.get();
+    ctx.drawOverlay = o.overlay;
     if (overlay_) overlay_->init(ctx);
     for (const hyper::Segment& s : timeline_.segments())
         if (!scenes_.count(s.scene))
