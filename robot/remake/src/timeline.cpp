@@ -9,8 +9,9 @@
 
 namespace {
 // F of every part in the capture (notes-core.md 5.4), to find the capture's record of a remake record
-// (Ctx::captureRecord): 213, 4170, 5936, 7602, 9458, 11225, 12077.
-constexpr int kCaptureFirst[] = {213, 4170, 5936, 7602, 9458, 11225, 12077};
+// (Ctx::captureRecord): 213, 4170, 5936, 7602, 9458, 11225, 12077. Part 7 draws over two refreshes, so its whole
+// frames in record k show callback k - 12078: it is paired from 12078.
+constexpr int kCaptureFirst[] = {213, 4170, 5936, 7602, 9458, 11225, 12078};
 }  // namespace
 
 std::vector<Cue> buildTimeline(Ctx& c) {
