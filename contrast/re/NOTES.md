@@ -21,7 +21,7 @@ Addresses are linear addresses of the running program (`unpacked/contrast_img.bi
 
 | kind | files |
 |---|---|
-| GIF 87a/89a pictures (8-bit, 256 colours, own palette) | 320 × 200: `boite21`, `bump9`, `final`, `fond3`, `fond7`, `rip3`; 320 × 86 `oxygene`; 320 × 32 `contr`, `oxyge`, `tank`; 160 × 32 `oxbab`, `spiral`, `mon`, `clawz` (the credit names); 128 × 200 `greets`; 256 × 256 textures and maps: `bump2`, `bumpecla`, `centre`, `centref`, `decor`, `fond`, `meduse`, `ref01`, `ref02`, `ref03`, `ref05`, `reflec`, `sc14b`, `scene2`, `scene3`, `textdeb5`, `torti` |
+| GIF87a pictures (8-bit, 256 colours, own palette) | 320 × 200: `boite21`, `bump9`, `final`, `fond3`, `fond7`, `rip3`; 320 × 86 `oxygene`; 320 × 32 `contr`, `oxyge`, `tank`; 160 × 32 `oxbab`, `spiral`, `mon`, `clawz` (the credit names); 128 × 200 `greets`; 256 × 256 textures and maps: `bump2`, `bumpecla`, `centre`, `centref`, `decor`, `fond`, `meduse`, `ref01`, `ref02`, `ref03`, `ref05`, `reflec`, `sc14b`, `scene2`, `scene3`, `textdeb5`, `torti` |
 | `.bin` palettes (768 bytes, 8 bits per component; 0x10ee0 writes them as v >> 2) | `textdeb.bin`, `textdeb2..4`, `textdeb6`, `textdeb7`, `bump3..5` |
 | `.cpl` / `cpalcred.bin` (16,384 bytes: 64 × 256 tables) | `scene2.cpl`, `ref01.cpl`, `centre.cpl`, `meduse.cpl`, `cpalcred.bin` |
 | `.3dm` objects and animations (magic `3DM!`) | `scenebis`, `cirk4`, `line3`, `poto4`, `meduse2`, `debut`, `debut2`, `fleur`, `fleur2`, `fleur3`, `final` |
@@ -31,7 +31,7 @@ Addresses are linear addresses of the running program (`unpacked/contrast_img.bi
 
 1. MIDAS: `midasSetDefaults` (0x1a0b8), then **`midasConfig` (0x1b2ac): the sound card menus run on every start** (card, port, IRQ, DMA, rate, mode, as the card needs; the headless run answers them with Enter: GUS, port 220), `midasInit` (0x19e18); prints "Using %s" and the device line.
 2. `xmLoadModule("contrast.xm", 1, 0, &[0x44e30])` (0x1badc), from disk.
-3. 0x107ac: the sine tables (4096 entries each, 2π / 4096 steps, × 32768, rounded): sin at 0x3ae0c, cos at 0x40e0c (more tables follow in that routine).
+3. 0x107ac: the tables (4096 entries each, 2π / 4096 steps): cos at 0x3ae0c and sin at 0x40e0c (int32, × 32768, truncated toward zero), and trunc(sqrt(i)) at 0x3ee0c (int16) (notes-core.md section 6).
 4. Mode 13h (0x101d9); `tmrGetScrSync(&[0x44e44])` (0x1d0f6); screen size [0x44e4c] = 64,000; opens `contrast.bin` ([0x44e1c]); allocates the 4 MB arena (0x400000 bytes, [0x44e18]); installs the keyboard handler 0x10422 (IRQ 1, the last scan code in [0x44e51]).
 5. `tmrSyncScr([0x44e44], 0x10790, 0, 0)` (0x1d363): MIDAS's timer interrupt now comes just before each vertical retrace and calls 0x10790, which adds 1 to [0x44e20] and [0x44e2c].
 6. `midasPlayModule([0x44e30], 0)` (0x1a1c8).
@@ -61,7 +61,7 @@ The music: `CONTRAST.XM` (FastTracker 2.00, 12 channels, 93 patterns, 38 instrum
 
 | address | what |
 |---|---|
-| 0x10490 | allocate EAX bytes (rounded up to 4) from the arena; fatal "memoire" if it runs past 4 MB |
+| 0x10490 | allocate EAX bytes from the arena ((n + 4) & ~3: always 1 to 4 bytes of slack), not cleared; fatal "memoire" if it runs past 4 MB |
 | 0x104c4 | open a file of `CONTRAST.BIN` by name (above) |
 | 0x1045c | fatal error: text mode, print the message, exit |
 | 0x10254 | clear the back buffer [0x44e38] (64,000 bytes) |
@@ -71,7 +71,7 @@ The music: `CONTRAST.XM` (FastTracker 2.00, 12 channels, 93 patterns, 38 instrum
 | 0x10ee0 | set the whole DAC from a 768-byte palette (8-bit components, written >> 2); NULL → black |
 | 0x10f30 | set one DAC entry (EAX = 0xRRGGBB 8 bits per component, DL = index) |
 | 0x10f64 | set up a palette fade between two palettes (16.8 fixed point in 0x45a54 / 0x44e54) |
-| 0x11070, 0x110fc | palette helpers (fade steps) |
+| 0x11070, 0x110fc | the GIF loader's 16-bit read and LZW code reader |
 | 0x11340 | load a GIF from the archive |
 | 0x1de08 | the music position (above) |
 
@@ -81,7 +81,7 @@ The music: `CONTRAST.XM` (FastTracker 2.00, 12 channels, 93 patterns, 38 instrum
 |---|---|
 | 0x10010 .. 0x10564 | helpers: part 4's pixel tables (0x10010, 0x10064), a screen distortion used by parts 3 and 5 (0x100b5), video mode, buffers, an unused retrace timer (0x102db / 0x1026a), keyboard (0x103d8, 0x10422), the archive and the arena |
 | 0x10564 .. 0x10790 | main; 0x10790 the refresh routine |
-| 0x107ac .. 0x11720 | the sine tables, 0x10e40 (3D parts), the palette (0x10ee0 .. 0x11340), the GIF decoder (0x11340) |
+| 0x107ac .. 0x11720 | the cos, sin and sqrt tables, 0x10e40 (3D parts), the palette (0x10ee0 .. 0x10f64), the GIF loader (0x11070 .. 0x11720) |
 | 0x11720 .. 0x127f0 | part 1 (with 0x11fb7, 0x12141, 0x122cd, 0x12459, 0x1261e) |
 | 0x127f0 .. 0x13210 | part 2 (with 0x12f58, 0x13047) |
 | 0x13210 .. 0x15bd0 | the 3D engine (0x1421c and 0x145f4 for part 7 only) |
