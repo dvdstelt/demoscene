@@ -9,18 +9,21 @@
 // emitter 0x402544, the step 0x402858 and the feedback blit through 0x425738 (span 0x436c15). The engine
 // (src/hyper/engine.h) draws the polygons, the particles (0x415f10) and the flares (0x414180).
 //
-// The particles are stepped once per iteration (dt = 1, as on a machine that keeps up) from the first run's start,
-// with the original's rand() reseeded at the first frame of each run with the seed the capture had there; they stand
-// still while hallu runs (25:00 .. 27:00) and go on at 27:00. The feedback reads the whole previous frame as the
-// screen showed it (the part, the writer's layer and the end of frame; at a run's first frame that is hallu's last),
-// which holds its own copy, and so on: the previous frame is rendered at the size it is shown at, half the size of the
-// frame it goes into, for five copies (the fifth at 1/32 of the strength; the original's are gone after eight halvings).
+// The particles are stepped at the capture's passes (dt refreshes since the previous one: trunc(2 dt) particles per
+// frame while the system has room) from the first run's start, with the original's rand() at the seed the shared
+// sequence has at each pass's frame (hyper/rand_stream.h; this part's calls go into it); they stand still while hallu
+// runs (25:00 .. 27:00) and go on at 27:00. The feedback reads the whole previous frame as the screen showed it (the
+// part, the writer's layer and the end of frame; at a run's first frame that is hallu's last): the picture of the
+// previous pass, at the same fraction of the way to the next (Ctx::previousFrame), which holds its own copy, and so
+// on: the previous frame is rendered at the size it is shown at, half the size of the frame it goes into, for five
+// copies (the fifth at 1/32 of the strength; the original's are gone after eight halvings).
 //
 // Evaluated exactly instead of the original's shortcuts: the keyframe at the exact refresh time, the particles drawn
 // between two steps, the sprites at sub-pixel positions and sizes with continuous colours (the engine), and the copy
 // minified with a filter (the original takes the nearest texel of about every second pixel and row, and reads its
 // colour one texel to the right of the texel it tests for black: half a pixel of the copy, dropped) and added as
 // float maths (the original halves each 8-bit channel with a table, (c * 32) >> 6, and adds with saturation).
+#include <memory>
 #include <stdexcept>
 
 #include "demo.h"
@@ -49,12 +52,8 @@ constexpr float kCopyX = 80.0f, kCopyY = 50.0f, kCopyW = 160.0f, kCopyH = 100.0f
 constexpr int kCopies = 5;
 constexpr int kMinCopy = 4;
 
-// The capture's rand() seed [0x4557f4] at the first frame of each run (snapshots f5412 and f6047; measured).
-const std::vector<uint32_t> kSeeds = {0x5ecb40f4, 0xd1b9c76a};
-
 struct State {
     eng::ParticleSystem sys;
-    eng::WatcomRand rnd;
 };
 
 struct Piikit2 : Scene {
@@ -71,38 +70,49 @@ struct Piikit2 : Scene {
         physics.wind = Vec3(0, 0, 0);
         physics.drag = 0.01f;
         physics.gravity = Vec3(0, 40.1f, 0);
-        runs = sa::runsOf(c, "piikit2", kSeeds);
+        runs = sa::runsOf(c, "piikit2");
         if (runs.empty()) throw std::runtime_error("piikit2: the running order has no piikit2");
         for (const sa::Run& run : runs) cameras.push_back(cameraOf(c, run.first));
         history.setFirst(runs.front().first);
+        // the frames' rand() calls in the program's sequence, from a state of its own
+        auto shadow = std::make_shared<State>();
+        reset(*shadow);
+        c.rands->frames["piikit2"] = [this, &c, shadow](int pass, uint32_t& seed) {
+            eng::WatcomRand rnd{seed};
+            step(c, *shadow, pass, rnd);
+            seed = rnd.seed;
+        };
     }
 
-    // The camera when the frame of `iteration` is drawn: the start-up's first camera, moved on by every next-camera
-    // entry of the script that has run since (the script runs its entries after the iteration's frame).
-    int cameraOf(const Ctx& c, int iteration) const {
+    static void reset(State& s) {
+        s = State{};
+        s.sys.max = kMaxParticles;
+    }
+
+    // The camera when the frame of pass `pass` is drawn: the start-up's first camera, moved on by every next-camera
+    // entry of the script that has run since (the script runs its entries after the pass's frame).
+    int cameraOf(const Ctx& c, int pass) const {
         int n = int(scene.cameras.size()), cam = 0;
         for (const hyper::ScriptEntry& e : c.timeline->script()) {
-            if (e.iteration >= iteration) break;
+            if (e.pass >= pass) break;
             if (e.routine == kStartUp) cam = 0;
             else if (e.routine == kNextCamera) cam = (cam + 1) % n;
         }
         return cam;
     }
 
-    // The particles of iteration k: the emitter 0x402544, then the step 0x402858 (scene_particles 0x414168).
-    void step(State& s, int k) const {
-        const sa::Run* run = sa::runAt(runs, k);
-        if (!run) return;   // hallu's turn: piikit2's system is not stepped
-        if (k == run->first) s.rnd.seed = run->seed;
-        sa::emit(s.sys, kEmitter, s.rnd);
-        s.sys.step(physics, 1.0, kGrow);
+    // The particles of pass k: the emitter 0x402544, then the step 0x402858 (scene_particles 0x414168).
+    void step(const Ctx& c, State& s, int k, eng::WatcomRand& rnd) const {
+        if (!sa::runAt(runs, k)) return;   // hallu's turn: piikit2's system is not stepped
+        const int dt = sa::dtOf(c, k);
+        sa::emit(s.sys, kEmitter, rnd, dt);
+        s.sys.step(physics, dt, kGrow);
     }
 
     int cameraAt(const Ctx& c) const {
         if (!c.seg) return 0;
-        int first = int(std::lround(c.iteration(c.seg->start)));
         for (size_t i = 0; i < runs.size(); i++)
-            if (runs[i].first == first) return cameras[i];
+            if (runs[i].first == c.seg->firstPass) return cameras[i];
         return 0;
     }
 
@@ -114,14 +124,14 @@ struct Piikit2 : Scene {
         TargetPool::Lease prev;
         if (pw >= kMinCopy && ph >= kMinCopy) {
             prev = c.tempSized(pw, ph, false, GL_RGBA16);
-            c.renderFrame(r - 1, *prev, kCopies + 1);
+            c.renderFrame(c.previousFrame(r), *prev, kCopies + 1);
         }
 
-        double it = c.iteration(r);
-        const State& st = history.at(
-            it, [](State& s) { s = State{}; s.sys.max = kMaxParticles; },
-            [this](State& s, int k) { step(s, k); });
-        double frac = it - std::floor(it);
+        const Ctx::FrameAt at = c.frameAt(r);
+        const State& st = history.at(at.pass, reset, [&](State& s, int k) {
+            eng::WatcomRand rnd{c.rands->seedAt(k)};
+            step(c, s, k, rnd);
+        });
 
         double f = c.counter(r);
         eng::View view = eng::cameraView(scene.cameras[size_t(cameraAt(c))], f, c.overlay->zoom(c, r));
@@ -130,7 +140,7 @@ struct Piikit2 : Scene {
         fr.env.lens = true;
         fr.clear(Vec3(0, 0, 0));
         fr.scene(scene);
-        fr.particles(st.sys, physics, frac, kGrow);
+        fr.particles(st.sys, physics, at.frac, kGrow, sa::dtOf(c, at.pass + 1));
         fr.flares(scene);
         fr.draw();
 

@@ -10,15 +10,16 @@
 // particles as additive sprites.
 //
 // Stepped state: the balls move by their speed per drawn frame and the emitter makes trunc(7 dt) particles per frame
-// (seven rand() calls each); here both are stepped once per iteration (dt = 1, as on a machine that keeps up) with
-// TickStepper, replayed from the run's start after a backwards seek. Between steps the balls move on by the fraction
-// of the next step and the particles by the fraction of a refresh. rand() is the original's generator on a stream of
-// its own (the writer replays its own calls, src/hyper/writer.cpp), seeded with the value measured in the capture.
+// (seven rand() calls each); both are stepped at the capture's passes (dt refreshes since the previous one) with
+// TickStepper, replayed from the run's start after a backwards seek. Between steps the balls and the particles move on
+// by the fraction of the way to the next pass. rand() is the original's generator at the seed the shared sequence has
+// at the start-up and at each pass's frame (hyper/rand_stream.h; this part's calls go into it).
 //
 // Evaluated exactly instead of the original's shortcuts: the surface (meta_common.h): the continuous field on a fine
 // grid, vertices on the exact level, analytic normals, no seam streak.
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 #include "demo.h"
@@ -55,9 +56,7 @@ constexpr uint32_t kVelStep = 0x450b5d, kVelOffset = 0x450b7d, kSizeStep = 0x450
 constexpr uint32_t kMass = 0x40700e, kLife = 0x40701f, kGrow = 0x450b8d;
 constexpr int kRandRange = 1000;            // 0x3e8
 constexpr int kMaxParticles = 2000;         // the system's +0xa0 (0x406620)
-// rand()'s seed [0x4557f4] before the start-up's 20 calls, measured in the capture: stepped back 20 calls from the
-// value the snapshot f10748 holds (0x962580af, the writer's kResync of this run) it gives that snapshot's balls.
-constexpr uint32_t kSeed = 0x5c2dca63;
+constexpr uint32_t kStartUp = 0x406620;     // the start-up entry's routine (its 0x406814 places the balls)
 constexpr int kFine = 4;                    // fine cells per cell of beISO's grid (cells of 25 units)
 
 constexpr int kBalls = 10;
@@ -78,11 +77,11 @@ struct Metamap : Scene {
 
     // the state the original steps once per drawn frame
     struct State {
-        eng::WatcomRand rnd;
         Vec3 balls[kBalls];
         eng::ParticleSystem particles;
     } st;
     TickStepper stepper;
+    uint32_t startSeed = 0;   // the shared sequence's seed at the start-up's calls
 
     void init(Ctx& c) override {
         const HyperExe& x = *c.exe;
@@ -117,60 +116,88 @@ struct Metamap : Scene {
         mass = x.f32(kMass);
         life = float(x.s32(kLife));
         grow = x.f32(kGrow);
-        stepper.first = 1;   // the counter is 1 in the run's first frame
+        for (const hyper::Segment& g : c.timeline->segments())
+            if (g.scene == "metamap") stepper.first = g.firstPass;
+        // the start-up's and the frames' rand() calls in the program's sequence, from a state of its own
+        auto shadow = std::make_shared<State>();
+        c.rands->starts[kStartUp] = [this, shadow](uint32_t& seed) {
+            startSeed = seed;
+            eng::WatcomRand rnd{seed};
+            reset(*shadow, rnd);
+            seed = rnd.seed;
+        };
+        c.rands->frames["metamap"] = [this, &c, shadow](int pass, uint32_t& seed) {
+            eng::WatcomRand rnd{seed};
+            step(*shadow, dtOf(c, pass), rnd);
+            seed = rnd.seed;
+        };
     }
 
-    // 0x406814's ten balls: x and z from rand() (x first), y = 0.
-    void reset() {
-        st.rnd.seed = kSeed;
-        for (Vec3& b : st.balls) {
-            float bx = float(st.rnd() % kStartRange) + startOffset;
-            float bz = float(st.rnd() % kStartRange) + startOffset;
+    static int dtOf(const Ctx& c, int pass) {
+        const std::vector<hyper::Pass>& ps = c.timeline->passes();
+        return pass >= 0 && size_t(pass) < ps.size() ? ps[size_t(pass)].dt : 0;
+    }
+
+    // 0x406814's ten balls: x and z from rand() (x first), y = 0 (20 calls in the start-up's script entry).
+    void reset(State& s, eng::WatcomRand& rnd) const {
+        for (Vec3& b : s.balls) {
+            float bx = float(rnd() % kStartRange) + startOffset;
+            float bz = float(rnd() % kStartRange) + startOffset;
             b = Vec3(bx, 0, bz);
         }
-        st.particles = eng::ParticleSystem();
-        st.particles.max = kMaxParticles;
+        s.particles = eng::ParticleSystem();
+        s.particles.max = kMaxParticles;
     }
 
-    // One drawn frame of the original: the field function's ball motion, the emitter, the mover.
-    void step() {
+    // One drawn frame of the original, dt refreshes after the previous one: the field function's ball motion (per
+    // frame), the emitter (trunc(7 dt) particles), the mover (by dt).
+    void step(State& s, int dt, eng::WatcomRand& rnd) const {
         for (int i = 0; i < kBalls; i++) {   // 0x406ac0
-            Vec3& b = st.balls[i];
+            Vec3& b = s.balls[i];
             b.y += speed[i];
             bool wrapped = true;
             if (b.y >= wrapHigh) b.y = wrapLow;
             else if (!(b.y > wrapLow)) b.y = wrapHigh;
             else wrapped = false;
             if (!wrapped) continue;
-            b.x = float(st.rnd() % kNewRange);
-            b.z = float(st.rnd() % kNewRange);
+            b.x = float(rnd() % kNewRange);
+            b.z = float(rnd() % kNewRange);
         }
-        int count = int(perRefresh * 1.0f);   // 0x406d48: trunc(dt x 7), dt = 1
-        for (int k = 0; k < count && st.particles.count() < st.particles.max; k++) {
+        int count = int(perRefresh * float(dt));   // 0x406d48: trunc(dt x 7)
+        for (int k = 0; k < count && s.particles.count() < s.particles.max; k++) {
             eng::Particle p;
             float e[3];
-            for (float& v : e) v = float(st.rnd() % kRandRange) * tenth * colourStep - tenth;
+            for (float& v : e) v = float(rnd() % kRandRange) * tenth * colourStep - tenth;
             float col[3];
             for (int ch = 0; ch < 3; ch++) col[ch] = std::clamp(std::trunc(base[ch] + e[ch] * colourScale), 0.0f, 255.0f);
             p.colour = Vec3(col[0], col[1], col[2]);
-            p.pos = st.particles.pos;
+            p.pos = s.particles.pos;
             float v[3];
-            for (float& w : v) w = float(st.rnd() % kRandRange) * velStep + velOffset;
+            for (float& w : v) w = float(rnd() % kRandRange) * velStep + velOffset;
             p.vel = Vec3(v[0], v[1], v[2]);
             p.acc = Vec3(0, 0, 0);
             p.mass = mass;
             p.inv = 1.0f / mass;
             p.life = p.left = life;
-            p.size = float(st.rnd() % kRandRange) * sizeStep + sizeBase;
-            st.particles.add(p);
+            p.size = float(rnd() % kRandRange) * sizeStep + sizeBase;
+            s.particles.add(p);
         }
-        st.particles.step(physics, 1.0, grow);   // 0x40706c
+        s.particles.step(physics, dt, grow);   // 0x40706c
     }
 
     void render(Ctx& c, double r) override {
-        const double n = c.counter(r);
-        stepper.advance(n, [&] { reset(); }, [&](int) { step(); });
-        const double frac = n >= 1.0 ? n - std::floor(n) : 0.0;
+        const Ctx::FrameAt at = c.frameAt(r);
+        stepper.advance(
+            at.pass,
+            [&] {
+                eng::WatcomRand rnd{startSeed};
+                reset(st, rnd);
+            },
+            [&](int j) {
+                eng::WatcomRand rnd{c.rands->seedAt(j)};
+                step(st, dtOf(c, j), rnd);
+            });
+        const double frac = at.frac;
         // the balls moved on by the fraction of the next step (a wrap happens at the step)
         for (int i = 0; i < kBalls; i++) {
             Vec3 b = st.balls[i];
@@ -184,7 +211,7 @@ struct Metamap : Scene {
         eng::Frame fr(c, view, eng::Environment());
         fr.clear(Vec3(0, 0, 0));
         fr.mesh(blob, eng::Xform(), nullptr, &materials);
-        fr.particles(st.particles, physics, frac, grow);
+        fr.particles(st.particles, physics, frac, grow, dtOf(c, at.pass + 1));
         fr.draw();
     }
 };

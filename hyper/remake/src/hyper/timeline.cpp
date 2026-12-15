@@ -1,12 +1,14 @@
 // The running order (timeline.h): reads the script at 0x453aa0, runs it against the music's positions as the main loop
-// 0x4004e4 does (one read per iteration, at the retrace that starts it), and cuts the demo into runs of the parts by
-// the start-up and set-up routines the entries call (hyper/re/PARTS.md "Script entries other than the writer's").
+// 0x4004e4 does (one read per pass, at the instants of the capture's schedule frame_steps.h), and cuts the demo into
+// runs of the parts by the start-up and set-up routines the entries call (hyper/re/PARTS.md "Script entries other than
+// the writer's").
 #include "hyper/timeline.h"
 
 #include <algorithm>
 #include <cmath>
 
 #include "exe.h"
+#include "hyper/frame_steps.h"
 #include "music.h"
 
 namespace hyper {
@@ -55,26 +57,41 @@ const Start* findStart(uint32_t routine) {
 }
 bool isEnd(uint32_t routine) { return std::find(std::begin(kEnds), std::end(kEnds), routine) != std::end(kEnds); }
 
-}  // namespace
-
-int Timeline::iterationOf(int pos) const {
-    // positions only grow, so the first iteration whose read has reached `pos` follows from the first row at or after
-    // it; before the first row the player reports 0:00 from playAt
-    double at = -1;
-    if (pos <= 0) {
-        at = music_->playAt;
-    } else {
-        for (const Soundtrack::Row& row : music_->rows)
-            if (row.order * 64 + row.row >= pos) { at = row.at; break; }
-        if (at < 0) return -1;
+// The capture's passes from frame_steps.h.
+std::vector<Pass> schedule() {
+    namespace fs = frame_steps;
+    std::vector<Pass> out(size_t(fs::kPasses));
+    int c = fs::kFirstCounter;
+    for (int j = 0; j < fs::kPasses; j++) {
+        Pass& p = out[size_t(j)];
+        p.dt = fs::kSteps[j] - '0';
+        c += p.dt;
+        p.c = c;
+        p.read = kReadOffset + c + fs::kRead[j] / 5250.0;
+        p.shown = c + kFirstRecord + (fs::kShown[j] - '1');
     }
-    return std::max(1, int(std::ceil(at - kReadOffset)));
+    return out;
 }
+
+}  // namespace
 
 bool Timeline::build(const HyperExe& exe, const Soundtrack& music, std::string* err) {
     music_ = &music;
     script_.clear();
     segments_.clear();
+    passes_ = schedule();
+    const int n = int(passes_.size());
+    // the pictures the capture shows: per record the last pass flipped before it
+    knotR_.clear();
+    knotX_.clear();
+    for (int j = 0; j < n; j++) {
+        if (j + 1 < n && passes_[size_t(j + 1)].shown <= passes_[size_t(j)].shown) continue;   // never shown
+        knotR_.push_back(passes_[size_t(j)].shown);
+        knotX_.push_back(passes_[size_t(j)].c);
+    }
+
+    // the entries, each in the first pass whose read has reached its position
+    int j = 0;
     for (int i = 0; i < kMaxEntries; i++) {
         uint32_t a = kScript + uint32_t(i) * 28;
         ScriptEntry e{};
@@ -86,11 +103,14 @@ bool Timeline::build(const HyperExe& exe, const Soundtrack& music, std::string* 
         e.type = int32_t(exe.u32(a + 8));
         e.routine = exe.u32(a + 12);
         for (int k = 0; k < 3; k++) e.arg[k] = int32_t(exe.u32(a + 16 + 4 * uint32_t(k)));
-        e.iteration = iterationOf(e.pos);
-        if (e.iteration < 0) {
-            if (err) *err = "script entry " + std::to_string(i) + " lies after the end of the music";
+        while (j < n && music.scriptPosAt(passes_[size_t(j)].read) < e.pos) j++;
+        if (j >= n) {
+            if (err) *err = "script entry " + std::to_string(i) + " lies after the capture's last pass";
             return false;
         }
+        e.pass = j;
+        e.iteration = passes_[size_t(j)].c;
+        e.record = j + 1 < n ? passes_[size_t(j + 1)].shown : passes_[size_t(j)].shown + 1;
         script_.push_back(e);
     }
     if (script_.empty() || script_.back().routine != kClearRoutines) {
@@ -99,43 +119,89 @@ bool Timeline::build(const HyperExe& exe, const Soundtrack& music, std::string* 
     }
 
     // Cut into runs: a start-up or set-up entry starts a run; an end entry stops the frame routine.
-    std::vector<int> firstBase(sizeof kStarts / sizeof kStarts[0], -1);
+    auto stopAt = [&](Segment& g, const ScriptEntry& e) {
+        g.lastPass = e.pass;
+        g.stop = e.record;
+    };
+    size_t nextBase = 0;
+    const size_t nBases = sizeof frame_steps::kBases / sizeof frame_steps::kBases[0];
     int part = 0;
     for (const ScriptEntry& e : script_) {
         if (const Start* s = findStart(e.routine)) {
-            double startRec = e.record();
             if (!segments_.empty()) {
-                segments_.back().end = startRec;
-                if (segments_.back().stop > startRec || segments_.back().stop == 0) segments_.back().stop = startRec;
+                Segment& prev = segments_.back();
+                prev.end = e.record;
+                if (prev.stop == 0) stopAt(prev, e);
             }
             Segment g;
             g.scene = s->scene;
             g.part = ++part;
             g.routine = s->routine;
             g.frame = s->frame;
-            g.start = startRec;
+            g.start = e.record;
+            g.firstPass = e.pass + 1;
             g.entry = e.index;
-            g.base = e.iteration;
+            if (nextBase >= nBases || frame_steps::kBases[nextBase].frame != s->frame) {
+                if (err) *err = "the capture's counter bases do not match the script at entry " + std::to_string(e.index);
+                return false;
+            }
+            g.base = frame_steps::kBases[nextBase++].base;
             if (s->counter == Counter::Keep) {
                 for (auto it = segments_.rbegin(); it != segments_.rend(); ++it)
-                    if (it->scene == g.scene) { g.base = it->base; break; }
+                    if (it->scene == g.scene) {
+                        if (it->base != g.base) {
+                            if (err) *err = "the capture's counter base of " + g.scene + " changes on resuming";
+                            return false;
+                        }
+                        break;
+                    }
             }
             segments_.push_back(g);
         } else if (isEnd(e.routine) && !segments_.empty() && segments_.back().stop == 0) {
-            segments_.back().stop = e.record();
+            stopAt(segments_.back(), e);
         } else if (e.routine == kClearRoutines && !segments_.empty()) {
-            end_ = e.record();
+            end_ = e.record;
             segments_.back().end = end_;
-            if (segments_.back().stop == 0 || segments_.back().stop > end_) segments_.back().stop = end_;
+            if (segments_.back().stop == 0) stopAt(segments_.back(), e);
         }
     }
-    for (Segment& g : segments_)
-        if (g.stop == 0) g.stop = g.end;
-    if (segments_.empty() || end_ <= 0) {
-        if (err) *err = "the script starts no part";
+    if (segments_.empty() || end_ <= 0 || nextBase != nBases) {
+        if (err) *err = "the script starts no part, or other parts than the capture";
         return false;
     }
     return true;
+}
+
+int Timeline::passOf(double x) const {
+    auto it = std::upper_bound(passes_.begin(), passes_.end(), x, [](double v, const Pass& p) { return v < p.c; });
+    return it == passes_.begin() ? 0 : int(it - passes_.begin()) - 1;
+}
+
+double Timeline::iteration(double r) const {
+    if (knotR_.empty()) return r - kFirstRecord;
+    auto it = std::upper_bound(knotR_.begin(), knotR_.end(), r);
+    if (it == knotR_.begin()) return knotX_.front() + (r - knotR_.front());
+    size_t k = size_t(it - knotR_.begin()) - 1;
+    if (k + 1 >= knotR_.size()) return knotX_[k] + (r - knotR_[k]);
+    return knotX_[k] + (r - knotR_[k]) * (knotX_[k + 1] - knotX_[k]) / (knotR_[k + 1] - knotR_[k]);
+}
+
+double Timeline::recordOf(double x) const {
+    if (knotX_.empty()) return x + kFirstRecord;
+    auto it = std::upper_bound(knotX_.begin(), knotX_.end(), x);
+    if (it == knotX_.begin()) return knotR_.front() + (x - knotX_.front());
+    size_t k = size_t(it - knotX_.begin()) - 1;
+    if (k + 1 >= knotX_.size()) return knotR_[k] + (x - knotX_[k]);
+    return knotR_[k] + (x - knotX_[k]) * (knotR_[k + 1] - knotR_[k]) / (knotX_[k + 1] - knotX_[k]);
+}
+
+double Timeline::readAt(double x) const {
+    if (passes_.empty()) return kReadOffset + x;
+    int j = passOf(x);
+    const Pass& p = passes_[size_t(j)];
+    if (j + 1 >= int(passes_.size())) return p.read + (x - p.c);
+    const Pass& q = passes_[size_t(j + 1)];
+    return p.read + (x - p.c) * (q.read - p.read) / (q.c - p.c);
 }
 
 const Segment* Timeline::segmentAt(double r) const {

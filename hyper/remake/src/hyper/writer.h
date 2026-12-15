@@ -1,7 +1,7 @@
-// The writer's model: HYPER.exe's overlay layer stepped once per main-loop iteration, as on a machine that draws a
-// frame every refresh (hyper/re/notes-writer.md, notes-core.md "Sync values" and "End of frame").
+// The writer's model: HYPER.exe's overlay layer stepped pass by pass on the capture's main-loop schedule
+// (hyper/timeline.h; hyper/re/notes-writer.md, notes-core.md "Sync values" and "End of frame").
 //
-// Ports, as state changes per iteration (no drawing; writer_draw.* draws what this computes):
+// Ports, as state changes per pass (no drawing; writer_draw.* draws what this computes):
 //   0x405030  the writer's initialiser: the sprite table 0x454dec (43 x 36 bytes) with the -1 / -2 positions resolved
 //   0x4052c4  the script command writer(cmd, a, b): add, remove, front, fade in / out, flashes, velocity (1 .. 13)
 //   0x4056d0  writer_param(cmd, a, b, c): noise, glitch, shake x / y from the music's sync values (9 .. 12)
@@ -11,13 +11,12 @@
 //             pictures, fade in, fade out)
 //   0x40c6fc  the engine's end of frame: blur radius, white flash level, zoom pulse, line jitter
 //   0x4011d0, 0x4011e4, 0x401210, 0x401248, 0x401254, 0x401260  the script's frame-effect routines
-//   0x40b182  Watcom's rand(), replayed from the capture's seed
+//   0x40b182  Watcom's rand(), replayed from the capture's seed for the whole program (hyper/rand_stream.h)
 //
-// Iteration c is the main loop's pass that sees the refresh counter [0x45dba0] = c; its picture is record c + 432.
-// It handles the sync value that arrived since the previous pass, draws (the part, then the writer, then the end of
-// frame) and runs the script entries the music has reached (hyper::Timeline). Everything the original steps per drawn
-// frame (counts, remaining refreshes, rand()) is stepped here once per iteration (dt = 1); what moves or fades
-// continuously is stored so that the drawing can evaluate it at the fraction of a refresh.
+// A pass handles the sync value that arrived since the previous pass's read, draws (the part with its own rand()
+// calls, then the writer, then the end of frame, each stepping its counts by dt = [0x498948], the refreshes since the
+// previous pass) and runs the script entries its read has reached. What moves or fades continuously is stored so that
+// the drawing can evaluate it at the refreshes since the pass.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -28,6 +27,7 @@ struct Soundtrack;
 
 namespace hyper {
 class Timeline;
+struct RandStream;
 
 namespace writer {
 
@@ -77,7 +77,9 @@ struct Item {
 
 // What one iteration draws, and the end of frame's state after it.
 struct Frame {
+    int dt = 0;                   // [0x498948] of the pass
     bool writer = false;          // a frame routine ran, so the writer drew (else the items are the last drawn ones)
+    int sync = -1, late = 0;      // the sync value handled before the pass (-1: none) and how late (refreshes)
     uint32_t first = 0, count = 0;  // its items in Model::items(), from tail to head (the last on top)
     // the colour flash (commands 6 / 7): mode 0 none, 6 towards the colour, 7 from the colour
     int flashMode = 0;
@@ -97,26 +99,26 @@ struct Frame {
 
 class Model {
 public:
-    // Reads the sprite table and the pictures' sizes, then steps every iteration of the demo.
-    bool build(const HyperExe& exe, const Timeline& timeline, const Soundtrack& music, std::string* err);
+    // Reads the sprite table and the pictures' sizes, then steps every pass of the demo, with the parts' rand() calls
+    // from `rands` (whose seeds it fills).
+    bool build(const HyperExe& exe, const Timeline& timeline, const Soundtrack& music, RandStream& rands,
+               std::string* err);
 
     const std::vector<Sprite>& sprites() const { return sprites_; }
-    // The iteration's frame (nullptr outside the demo).
-    const Frame* frame(int iteration) const;
+    // The pass's frame (nullptr outside the demo).
+    const Frame* frame(int pass) const;
     const std::vector<Item>& items() const { return items_; }
     const std::vector<int16_t>& lines() const { return lines_; }
-    int first() const { return first_; }
-    int last() const { return first_ + int(frames_.size()) - 1; }
-    // The zoom pulse factor [0x455a88] for the camera of the picture at fractional iteration x: computed by the
-    // previous iteration's end of frame, from its counter less the fraction of the refresh.
-    double zoomFactor(double x) const;
+    int passes() const { return int(frames_.size()); }
+    // The zoom pulse factor [0x455a88] for the camera of pass `pass`'s picture moved on by `frac` of the way to the
+    // next pass: the previous pass's end of frame computed it, from its counter, which drops by dt per pass.
+    double zoomFactor(int pass, double frac) const;
 
 private:
     std::vector<Sprite> sprites_;
     std::vector<Frame> frames_;
     std::vector<Item> items_;
     std::vector<int16_t> lines_;
-    int first_ = 1;
     double zoomC_[4] = {};   // 0x40c6fc's zoom constants, read from the program
 };
 

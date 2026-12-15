@@ -285,12 +285,14 @@ bool makeDir(const std::string& d) {
 }
 
 void printCues(const Demo& demo, const Soundtrack& music) {
-    std::printf("%-9s %4s %8s %8s %9s %9s %9s %7s %9s %8s\n", "scene", "part", "routine", "frame", "start", "stop",
-                "end", "base", "start (s)", "music");
+    std::printf("%-9s %4s %8s %8s %9s %9s %9s %7s %7s %6s %9s %8s\n", "scene", "part", "routine", "frame", "start",
+                "stop", "end", "base", "first", "frames", "start (s)", "music");
+    const std::vector<hyper::Pass>& ps = demo.timeline().passes();
     for (const hyper::Segment& s : demo.timeline().segments()) {
         std::pair<int, int> pos = music.positionAt(s.start - 1);
-        std::printf("%-9s %4d %8x %8x %9.0f %9.0f %9.0f %7d %9.3f %5d:%02d\n", s.scene.c_str(), s.part, s.routine,
-                    s.frame, s.start, s.stop, s.end, s.base, music.timeOf(s.start), pos.first, pos.second);
+        std::printf("%-9s %4d %8x %8x %9.0f %9.0f %9.0f %7d %7d %6d %9.3f %5d:%02d\n", s.scene.c_str(), s.part,
+                    s.routine, s.frame, s.start, s.stop, s.end, s.base, ps[size_t(s.firstPass)].c,
+                    s.lastPass - s.firstPass + 1, music.timeOf(s.start), pos.first, pos.second);
     }
     std::printf("end of the demo: record %.2f (%.3f s)\n", demo.length(), music.timeOf(demo.length()));
 }

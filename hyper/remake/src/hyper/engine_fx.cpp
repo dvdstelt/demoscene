@@ -14,13 +14,14 @@ namespace {
 
 constexpr uint32_t kLensTable = 0x455b08;   // 10 elements: r, g, b scale, size (pixels), position (floats)
 
-// One particle moved on by dt refreshes (0x413a44 without the life test).
+// One particle moved on by a frame dt refreshes after the previous one (0x413a44 without the life test): the drag
+// once per frame.
 void advance(Particle& p, const Physics& ph, double dt, double grow) {
     p.left -= float(dt);
     Vec3 a = ph.gravity + p.acc;
     float t = float(dt / 70.0);
     p.vel = p.vel + a * t;
-    p.vel = p.vel + (ph.wind - p.vel) * (ph.drag * p.inv * float(dt));
+    p.vel = p.vel + (ph.wind - p.vel) * (ph.drag * p.inv);
     p.pos = p.pos + p.vel * t + a * (0.5f * t * t);
     if (grow != 1.0) p.size *= float(std::pow(grow, double(t)));
 }
@@ -37,28 +38,28 @@ void ParticleSystem::step(const Physics& ph, double dt, double grow) {
     list = std::move(kept);
 }
 
-ParticleSystem ParticleSystem::preview(const Physics& ph, double frac, double grow) const {
+ParticleSystem ParticleSystem::preview(const Physics& ph, double frac, double grow, double dt) const {
     // the state `frac` of the way to the next step: positions and sizes between this step and the next
     ParticleSystem out = *this;
-    if (frac <= 0) return out;
+    if (frac <= 0 || dt <= 0) return out;
     out.list.clear();
     for (const Particle& p : list) {
         Particle n = p;
-        advance(n, ph, 1.0, grow);
-        if (p.left - float(frac) <= 0) continue;
+        advance(n, ph, dt, grow);
+        const float f = float(frac), left = p.left - float(frac * dt);
+        if (left <= 0) continue;
         Particle q = p;
-        float f = float(frac);
         q.pos = p.pos + (n.pos - p.pos) * f;
         q.vel = p.vel + (n.vel - p.vel) * f;
         q.size = p.size + (n.size - p.size) * f;
-        q.left = p.left - f;
+        q.left = left;
         out.list.push_back(q);
     }
     return out;
 }
 
-void Frame::particles(const ParticleSystem& system, const Physics& ph, double frac, double grow) {
-    ParticleSystem ps = system.preview(ph, frac, grow);
+void Frame::particles(const ParticleSystem& system, const Physics& ph, double frac, double grow, double dt) {
+    ParticleSystem ps = system.preview(ph, frac, grow, dt);
     for (const Particle& p : ps.list) {
         Vec3 q = view_.toCam * p.pos;
         if (q.z < view_.nearZ || q.z > view_.farZ || p.size * 160.0f < q.z) continue;

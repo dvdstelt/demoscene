@@ -1,7 +1,8 @@
 // The writer's model (writer.h): the sprite table 0x454dec as 0x405030 loads it, the script commands 0x4052c4, the
 // sync handling 0x4007af with writer_param 0x4056d0, the per-frame draw 0x405a48 with its sprite routine 0x405bf8 and
 // the fade routines 0x405fa8 / 0x406070, the end of frame 0x40c6fc and the routines 0x4011d0 .. 0x401260, stepped
-// once per main-loop iteration (hyper/re/notes-writer.md, notes-core.md).
+// pass by pass on the capture's main-loop schedule, with the whole program's rand() sequence (hyper/re/notes-writer.md,
+// notes-core.md).
 //
 // The arithmetic that decides something visible by a threshold is done as the original does it: the sprite's alpha
 // with the FPU's 24-bit chopped precision (control word 0x1c7f), so that the 6-bit alpha A = trunc(64 alpha) reaches
@@ -13,6 +14,7 @@
 #include <cstring>
 
 #include "exe.h"
+#include "hyper/rand_stream.h"
 #include "hyper/timeline.h"
 #include "music.h"
 
@@ -40,25 +42,10 @@ constexpr uint32_t kWobble = 0x401260;          // (n): line jitter n
 // once for the loading message before the music starts.
 constexpr uint32_t kCaptureSeed = 0x3582a201;
 constexpr int kRandBeforeMusic = 1;
-// The main loop reads the sync flag after drawing the previous frame (0x4007af), so a sync reaches the next frame if
-// it arrives before the drawing ends: measured on the capture, at 0.375 of a refresh after the timer's tick (the rand
-// chains through forcemap, mulju and blob reproduce the capture's seeds from 0.35 to 0.4 and the sprites' positions
-// match it best there).
-constexpr double kSyncRead = 0.375;
-
-// The seed [0x4557f4] in the capture at the first frame of a part (hyper/re/snaps: the iteration [0x45dba0] and the
-// seed, measured): where the capture drew fewer frames than refreshes, its sequence went another way than a machine
-// that draws every refresh; from these iterations the replay follows the capture's numbers again.
-struct Resync {
-    int iteration;
-    uint32_t seed;
-};
-constexpr Resync kResync[] = {
-    {1805, 0x58cb4b9b}, {2652, 0xc919f0bd}, {3486, 0x8c2a5682}, {4345, 0x648bd8b0}, {4981, 0x5ecb40f4},
-    {5192, 0x0eb92261}, {5616, 0xd1b9c76a}, {6038, 0xb5b495bb}, {6886, 0x635b8c67}, {7712, 0x72f4e688},
-    {7967, 0xd8f51fd8}, {8205, 0xc5563c81}, {8391, 0x37c430c3}, {8622, 0x601efd3a}, {8834, 0x6e0ca31b},
-    {8999, 0x6e0ca31b}, {9470, 0xd231a358}, {10317, 0x962580af},
-};
+// Main tests the sync flag (0x4007af) a few instructions after the position read, and the schedule has the read to a
+// tenth of a line: a sync that arrives up to half a tenth of a line after the read is handled in the pass (one in the
+// capture: 52 at record 8389.563, 0.02 lines after the read).
+constexpr double kSyncTest = 0.05 / 525.0;
 
 // Watcom's rand() (0x40b182).
 struct Rand {
@@ -220,20 +207,22 @@ public:
         else if (e.routine == kWobble) s.wobble = e.arg[0];
     }
 
-    // The per-frame draw 0x405a48 (dt = 1): the items it draws, the flash and the noise.
-    void draw(std::vector<Item>& items, Frame& f) {
+    // The per-frame draw 0x405a48: the items it draws, the flash and the noise.
+    void draw(std::vector<Item>& items, Frame& f, int dt) {
+        // [0x498944] = (float) (dt * 0.0142857143), stored with the chop rounding: the motion's "seconds"
+        const float seconds = float(chop(dt * 0.0142857143));
         f.first = uint32_t(items.size());
         for (Task& t : s.tasks) {
-            t.count += 1;
-            if (t.draw == Draw::Sprite) items.push_back(sprite(t));
+            t.count += dt;
+            if (t.draw == Draw::Sprite) items.push_back(sprite(t, seconds));
             else items.push_back(full(t));
         }
         f.count = uint32_t(items.size()) - f.first;
-        s.flashCount += 1;
-        s.shxRem -= 1;
-        s.shyRem -= 1;
-        s.glRem -= 1;
-        s.noiseRem -= 1;
+        s.flashCount += dt;
+        s.shxRem -= dt;
+        s.shyRem -= dt;
+        s.glRem -= dt;
+        s.noiseRem -= dt;
         f.flashMode = s.flashMode;
         f.flashColour = s.flashColour;
         f.flashCount = s.flashCount;
@@ -245,17 +234,17 @@ public:
         }
     }
 
-    // The end of frame 0x40c6fc (dt = 1).
-    void endOfFrame(std::vector<int16_t>& lines, Frame& f, double levelMax, double levelMin) {
+    // The end of frame 0x40c6fc.
+    void endOfFrame(std::vector<int16_t>& lines, Frame& f, int dt, double levelMax, double levelMin) {
         f.blurRadius = 0;
         if (s.blur > 4) {
             f.blurRadius = s.rnd.next() % (s.blur / 4);
-            s.blur -= 1;
+            s.blur -= dt;
         }
-        s.level = float(s.level * std::pow(double(s.decay), 1.0));
+        if (dt > 0) s.level = float(s.level * std::pow(double(s.decay), double(dt)));
         s.level = float(std::clamp(double(s.level), -levelMax, levelMax));
-        s.zoom -= 1;
-        s.wobble -= 1;
+        s.zoom -= dt;
+        s.wobble -= dt;
         f.zoom = s.zoom;
         f.flashLevel = std::fabs(s.level) > levelMin ? s.level : 0.0f;
         f.flashDecay = s.decay;
@@ -296,8 +285,8 @@ private:
         return it;
     }
 
-    // 0x405bf8: one sprite of type 1 or 2
-    Item sprite(const Task& t) {
+    // 0x405bf8: one sprite of type 1 or 2 (`seconds` = [0x498944])
+    Item sprite(const Task& t, float seconds) {
         const Sprite& e = sp_[size_t(t.sprite)];
         double v = 0, dx = 0, dy = 0;
         if (s.shxRem > 0 && s.shxTot > 0) {
@@ -318,11 +307,11 @@ private:
             int r3 = s.rnd.next() % 256;
             alpha = chop(chop(chop(chop(r3 * 0.00390625) * 0.2) + 0.9) * alpha);
         }
-        // the motion: [0x498944] = dt / 70 per drawn frame
+        // the motion: vx pixels per 70 refreshes, times [0x498944]
         const double perRefresh = 1.0 / 70.0;
         size_t i = size_t(t.sprite);
-        s.x[i] = float(s.x[i] + t.vx * perRefresh);
-        s.y[i] = float(s.y[i] + t.vy * perRefresh);
+        s.x[i] = float(chop(s.x[i] + chop(double(t.vx) * seconds)));
+        s.y[i] = float(chop(s.y[i] + chop(double(t.vy) * seconds)));
         Item it;
         it.sprite = t.sprite;
         it.draw = Draw::Sprite;
@@ -350,7 +339,8 @@ private:
 
 }  // namespace
 
-bool Model::build(const HyperExe& exe, const Timeline& timeline, const Soundtrack& music, std::string* err) {
+bool Model::build(const HyperExe& exe, const Timeline& timeline, const Soundtrack& music, RandStream& rands,
+                  std::string* err) {
     // the sprite table, with the -1 / -2 positions resolved as 0x405030 does
     sprites_.assign(kSprites, Sprite{});
     for (int i = 0; i < kSprites; i++) {
@@ -395,37 +385,41 @@ bool Model::build(const HyperExe& exe, const Timeline& timeline, const Soundtrac
 
     const auto& script = timeline.script();
     const auto& syncs = music.syncs;
-    const int last = int(std::ceil(timeline.end() - kFirstRecord)) + 1;
-    first_ = 1;
+    const auto& passes = timeline.passes();
+    const auto& segments = timeline.segments();
     frames_.clear();
     items_.clear();
     lines_.clear();
-    size_t nextEntry = 0, nextSync = 0;
+    rands.seeds.assign(passes.size(), 0);
+    size_t nextEntry = 0, nextSync = 0, run = 0;
     Frame prev;
-    for (int c = first_; c <= last; c++) {
+    for (size_t j = 0; j < passes.size(); j++) {
+        const Pass& p = passes[j];
         Frame f;
-        for (const Resync& rs : kResync)
-            if (rs.iteration == c) s.rnd.seed = rs.seed;
-        // the sync value the music callback left since the previous pass (the last one), handled at the top of
-        // the loop, while the refresh counter is still c - 1
-        const double readAt = kReadOffset + c - 1 + kSyncRead;
+        f.dt = p.dt;
+        // the sync value the music callback left since the previous pass's read (the last one), handled at the top of
+        // the loop: late = [0x45dba0] - [0x45dbc0], the counters at the handling and at its arrival
         int value = -1;
         double arrived = 0;
-        while (nextSync < syncs.size() && syncs[nextSync].at <= readAt) {
+        while (nextSync < syncs.size() && syncs[nextSync].at <= p.read + kSyncTest) {
             value = syncs[nextSync].value;
             arrived = syncs[nextSync].at;
             nextSync++;
         }
         if (value >= 0) {
-            int counterThen = int(std::floor(arrived - kReadOffset));
-            st.sync(value, std::max(0, (c - 1) - counterThen));
+            f.sync = value;
+            f.late = int(std::floor(p.read - kReadOffset)) - int(std::floor(arrived - kReadOffset));
+            st.sync(value, std::max(0, f.late));
         }
-        // the frame: the part's routine (when one is set) calls the writer, then the end of frame
-        const double rec = c + kFirstRecord;
-        const Segment* seg = timeline.segmentAt(rec);
-        f.writer = seg && rec < seg->stop;
-        if (f.writer) {
-            st.draw(items_, f);
+        // the frame: the part's routine (with its own rand() calls) calls the writer, then the end of frame
+        while (run < segments.size() && segments[run].lastPass < int(j)) run++;
+        const Segment* seg = run < segments.size() && segments[run].firstPass <= int(j) ? &segments[run] : nullptr;
+        rands.seeds[j] = s.rnd.seed;
+        f.writer = seg != nullptr;
+        if (seg) {
+            auto it = rands.frames.find(seg->scene);
+            if (it != rands.frames.end()) it->second(int(j), s.rnd.seed);
+            st.draw(items_, f, p.dt);
         } else {
             f.first = prev.first;
             f.count = prev.count;
@@ -436,26 +430,30 @@ bool Model::build(const HyperExe& exe, const Timeline& timeline, const Soundtrac
             f.noise = prev.noise;
             f.noiseLevel = prev.noiseLevel;
         }
-        st.endOfFrame(lines_, f, levelMax, levelMin);
-        // the script entries this pass has reached
-        while (nextEntry < script.size() && script[nextEntry].iteration <= c) st.entry(script[nextEntry++]);
+        st.endOfFrame(lines_, f, p.dt, levelMax, levelMin);
+        // the script entries this pass's read has reached (a start-up may call rand())
+        while (nextEntry < script.size() && script[nextEntry].pass <= int(j)) {
+            const ScriptEntry& e = script[nextEntry++];
+            auto it = rands.starts.find(e.routine);
+            if (it != rands.starts.end()) it->second(s.rnd.seed);
+            st.entry(e);
+        }
         frames_.push_back(f);
         prev = f;
     }
     return true;
 }
 
-const Frame* Model::frame(int iteration) const {
-    int i = iteration - first_;
-    if (i < 0 || i >= int(frames_.size())) return nullptr;
-    return &frames_[size_t(i)];
+const Frame* Model::frame(int pass) const {
+    if (pass < 0 || pass >= int(frames_.size())) return nullptr;
+    return &frames_[size_t(pass)];
 }
 
-double Model::zoomFactor(double x) const {
-    double fl = std::floor(x);
-    const Frame* f = frame(int(fl) - 1);
-    if (!f) return 1.0;
-    double z = f->zoom - (x - fl);
+double Model::zoomFactor(int pass, double frac) const {
+    const Frame* f = frame(pass);
+    const Frame* p = frame(pass - 1);
+    if (!f || !p) return 1.0;
+    double z = p->zoom - frac * f->dt;
     if (z <= 0 || z >= zoomC_[3]) return 1.0;
     double q = zoomC_[0] * z;
     return 1.0 - q * q * zoomC_[1] * zoomC_[2];

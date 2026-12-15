@@ -19,11 +19,13 @@
 // throat's rim, the edge of the bulb below it) are anti-aliased: where the smallest local value of the quartic along
 // the ray changes sign within about 1.5 output pixels, the pixel is traced 4 x 4 times.
 //
-// The camera angle steps once per drawn frame (not scaled by the time since the last frame): here, as on a machine
-// that keeps up, once per refresh from the part's first record. The capture drew 775 frames in the part's 826
-// refreshes, so there the funnel turns more slowly: 18 degrees behind from about 33:05, 57 degrees from 34:20.
+// The camera steps at the capture's passes (775 frames in the part's 826 refreshes): the angle once per drawn frame
+// (not scaled by the time since the last frame), the height, the radius and the roll by dt (the refreshes since the
+// previous frame), each with k = 1 + 0.002 n at the frame's counter n; between two passes the camera is blended by
+// the fraction of the way.
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "fx2d_common.h"
 
@@ -179,11 +181,15 @@ public:
         turn_ = c.exe->f64(kTurn);
         speedUp_ = c.exe->f32(kSpeedUp);
         shader_.build(kFullscreenVS, std::string(fx2d::kGLSL) + kFS, "holemap");
+        steps_.clear();
+        for (const hyper::Segment& g : c.timeline->segments())
+            if (g.scene == "holemap") steps(c, g);
     }
 
     void render(Ctx& c, double r) override {
         double n = std::max(0.0, fx2d::frameN(c, r));
-        Camera cam = camera(n);
+        const Ctx::FrameAt at = c.frameAt(r);
+        Camera cam = camera(at.pass - first_, at.frac);
         setBlend(Blend::None);
         shader_.use();
         fx2d::setTarget(c, shader_);
@@ -203,24 +209,38 @@ private:
         Vec3 eye, right, up, fwd;
     };
 
-    // The frame routine's camera after the frames m = 0 .. n, one per refresh (dt = 1 / 70; the first frame is in the
-    // part's first record), blended into the next frame by the fraction of n: Y, R and the roll step by dt x k(m), the
-    // angle by trunc(2.1 k(m)) / 1024 of a turn, with k(m) = 1 + 0.002 m.
-    Camera camera(double n) const {
-        int whole = int(std::floor(n));
-        double frac = n - whole;
-        auto k = [&](int m) { return 1.0 + m * speedUp_; };
-        double sum = 0, turns = 0;
-        for (int m = 0; m <= whole; m++) {
-            sum += k(m);
-            turns += std::trunc(turn_ * k(m));
+    // The frame routine's state after each pass of the run: the angle in 1024ths of a turn (not wrapped, so that two
+    // passes blend), Y, R and the roll.
+    struct Step {
+        double turns, Y, R, roll;
+    };
+
+    // The frame routine's steps (0x403bc4) at the run's passes: k = 1 + 0.002 n with the pass's counter n, the angle
+    // by trunc(2.1 k), Y, R and the roll by dt x k.
+    void steps(const Ctx& c, const hyper::Segment& g) {
+        const std::vector<hyper::Pass>& ps = c.timeline->passes();
+        first_ = g.firstPass;
+        double turns = 0, Y = y0_, R = r0_, roll = 0;
+        for (int j = g.firstPass; j <= g.lastPass; j++) {
+            const hyper::Pass& p = ps[size_t(j)];
+            const double k = 1.0 + (p.c - g.base) * speedUp_;
+            turns += std::trunc(turn_ * k);
+            Y -= yStep_ * p.dt * k;
+            R = std::max(1.0, R - rStep_ * p.dt * k);
+            roll += rollStep_ * p.dt * k;
+            steps_.push_back({turns, Y, R, roll});
         }
-        sum += frac * k(whole + 1);
-        turns += frac * std::trunc(turn_ * k(whole + 1));
-        double Y = y0_ - yStep_ * sum;
-        double R = std::max(1.0, r0_ - rStep_ * sum);
-        double roll = rollStep_ * sum;
-        double ang = turns * kPiD / 512.0;
+    }
+
+    // The camera of the run's step i, `frac` of the way to the next.
+    Camera camera(int i, double frac) const {
+        if (steps_.empty()) return Camera{};
+        i = std::clamp(i, 0, int(steps_.size()) - 1);
+        const Step& s0 = steps_[size_t(i)];
+        const Step& s1 = steps_[size_t(std::min(i + 1, int(steps_.size()) - 1))];
+        auto mix = [&](double u, double v) { return u + (v - u) * frac; };
+        double Y = mix(s0.Y, s1.Y), R = mix(s0.R, s1.R), roll = mix(s0.roll, s1.roll);
+        double ang = mix(s0.turns, s1.turns) * kPiD / 512.0;
         // the look-at 0x413244 / 0x4152dc toward (0, Y - 200, 0), rolled
         double px = R * std::cos(ang), pz = R * std::sin(ang);
         double fx = -px, fy = -200.0, fz = -pz;
@@ -241,6 +261,8 @@ private:
 
     fx2d::Map hole_, sky_;
     double y0_ = 0, r0_ = 0, yStep_ = 0, rStep_ = 0, rollStep_ = 0, turn_ = 0, speedUp_ = 0;
+    std::vector<Step> steps_;
+    int first_ = 0;
     Shader shader_;
 };
 

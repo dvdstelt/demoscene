@@ -32,14 +32,15 @@
 //   - Materials made in code (0x419470 + 0x4194e0 / 0x4194f0 / 0x419500): eng::material(c, texture, env, bump, maps,
 //     shading) with the archive's file names; per-object overrides: pass another material vector to fr.mesh().
 //   - A picture behind the 3D (dmoykk2, meta1, ball2 copy a photograph first): draw it into c.out and skip clear().
-//   - tvfin's "feedback" material (the previous frame on its screens): render it with c.renderFrame(r - 1, target)
-//     and pass target.tex with fr.feedback(tex).
+//   - tvfin's "feedback" material (the previous frame on its screens): render it with
+//     c.renderFrame(c.previousFrame(r), target) and pass target.tex with fr.feedback(tex).
 //   - Into another target: fr.draw(&target) (c.out is bound again afterwards).
 //   - Light changes the parts make (hallu's particle lights: flare type 4 and multiplier x 5): edit scene.lights
 //     after scene.update().
-//   - Stepped state: eng::ParticleSystem is stepped by the part once per refresh (dt = 1, as on a machine that keeps
-//     up) inside a TickStepper, replayed from the run's start after a backwards seek; fr.particles() draws it moved
-//     on by the fraction `frac` of the next step. eng::WatcomRand is the original's rand() 0x40b182 (seed [0x4557f4]).
+//   - Stepped state: eng::ParticleSystem is stepped by the part once per pass of the capture's main loop, with that
+//     pass's dt (Ctx::frameAt), inside a TickStepper, replayed from the run's start after a backwards seek;
+//     fr.particles() draws it moved on by the fraction `frac` of the next step. eng::WatcomRand is the original's
+//     rand() 0x40b182 (seed [0x4557f4]): seeded per pass from the shared sequence (hyper/rand_stream.h).
 //
 // ---------------------------------------------------------------------------------------------- what is evaluated
 //
@@ -312,10 +313,12 @@ struct ParticleSystem {
     Vec3 pos;                    // +0x2c
     void add(const Particle& p) { list.insert(list.begin(), p); }
     int count() const { return int(list.size()); }
-    // One step of `dt` refreshes (dtf = dt / 70 seconds): life, gravity, drag towards the wind, position, growth.
+    // One drawn frame's step, `dt` refreshes after the previous one (dtf = dt / 70 seconds): life, gravity, the drag
+    // towards the wind (once per frame, not scaled by dt), position, growth.
     void step(const Physics& ph, double dt = 1.0, double grow = 1.0);
-    // The state `frac` of a refresh after the last step (for drawing between steps).
-    ParticleSystem preview(const Physics& ph, double frac, double grow = 1.0) const;
+    // The state `frac` of the way to the next step, which comes `dt` refreshes after the last (for drawing between
+    // steps).
+    ParticleSystem preview(const Physics& ph, double frac, double grow = 1.0, double dt = 1.0) const;
 };
 
 // ------------------------------------------------------------------------------------------------------ frame
@@ -336,8 +339,8 @@ public:
     // Targets are).
     void feedback(GLuint tex) { feedback_ = tex; }
     // A particle system's sprites (0x415f10 per particle: projection, size, the point z test, blit mode 3 of
-    // particle.png), `frac` of a refresh after its last step.
-    void particles(const ParticleSystem& ps, const Physics& ph, double frac = 0.0, double grow = 1.0);
+    // particle.png), `frac` of the way to its next step, `dt` refreshes after its last.
+    void particles(const ParticleSystem& ps, const Physics& ph, double frac = 0.0, double grow = 1.0, double dt = 1.0);
     // The lights' glows and lens elements (0x414180).
     void flares(const Scene& s);
     // Draws everything queued into `target` (nullptr: c.out), then binds c.out.

@@ -142,6 +142,7 @@ hyper/re/*.bin
 hyper/re/*.log
 hyper/re/*.jpg
 hyper/re/*.script
+hyper/re/*.clock
 hyper/re/dump/
 hyper/re/snaps*/
 hyper/re/unpacked/

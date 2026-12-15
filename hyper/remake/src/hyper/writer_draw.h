@@ -23,8 +23,9 @@ namespace hyper::writer {
 class Drawer {
 public:
     void init(Ctx& c, const Model& m);
-    // The writer's layer of the picture at fractional iteration x over c.out, then the end of frame on c.out.
-    void render(Ctx& c, const Model& m, double x);
+    // The writer's layer of pass `pass`'s picture moved on by `refreshes` (the refreshes since the pass's counter,
+    // up to the next pass's dt) over c.out, then the end of frame on c.out.
+    void render(Ctx& c, const Model& m, int pass, double refreshes);
 
 private:
     // How a picture is read.

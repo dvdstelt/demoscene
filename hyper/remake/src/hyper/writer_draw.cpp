@@ -16,7 +16,8 @@
 //   pixel (the original's grain).
 // - End of frame: the horizontal box blur of radius r as a Gaussian of the same variance (r (r + 1) / 3 original
 //   pixels squared), renormalised at the picture's sides as the clipped box is; the white level added and saturated,
-//   decaying continuously (level * decay^fraction); the line jitter by bands of one original line.
+//   decaying continuously (level * decay^refreshes); the line jitter by bands of one original line.
+// Counts and motion go on between two passes by the refreshes since the pass (count + refreshes, x + vx refreshes / 70).
 #include "hyper/writer_draw.h"
 
 #include <SDL3/SDL.h>
@@ -354,11 +355,10 @@ void Drawer::drawSprite(Ctx& c, const Model& m, const Item& it, float frac, bool
     drawQuad();
 }
 
-void Drawer::render(Ctx& c, const Model& m, double x) {
-    double fl = std::floor(x);
-    const Frame* f = m.frame(int(fl));
+void Drawer::render(Ctx& c, const Model& m, int pass, double refreshes) {
+    const Frame* f = m.frame(pass);
     if (!f) return;
-    const float frac = float(x - fl);
+    const float frac = float(refreshes);
     const float wfrac = f->writer ? frac : 0.0f;
     gl::Disable(GL_DEPTH_TEST);
     gl::Disable(GL_CULL_FACE);

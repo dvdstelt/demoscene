@@ -8,12 +8,14 @@
 // the emitter 0x4018e8 and the step 0x401c24. The engine (src/hyper/engine.h) draws the polygons, the particles
 // (0x415f10) and the flares (0x414180).
 //
-// The particles are stepped once per iteration (dt = 1, as on a machine that keeps up) from the first run's start,
-// with the original's rand() reseeded at the first frame of each run with the seed the capture had there; they stand
-// still while piikit2 runs (24:00 .. 25:00) and go on at 25:00. Each emission starts at its light's position at the
-// iteration's exact keyframe. Evaluated exactly instead of the original's shortcuts: the keyframe 1.2 t without the
-// truncation, the particles drawn between two steps (moved on by the fraction of the refresh), the sprites at
-// sub-pixel positions and sizes with continuous colours (the engine).
+// The particles are stepped at the capture's passes (dt refreshes since the previous one: trunc(dt) particles per
+// system and frame) from the first run's start, with the original's rand() at the seed the shared sequence has at
+// each pass's frame (hyper/rand_stream.h; this part's calls go into it); they stand still while piikit2 runs (24:00
+// .. 25:00) and go on at 25:00. Each emission starts at its light's position at the pass's exact keyframe. Evaluated
+// exactly instead of the original's shortcuts: the keyframe 1.2 t without the truncation, the particles drawn between
+// two steps (moved on by the fraction of the way to the next), the sprites at sub-pixel positions and sizes with
+// continuous colours (the engine).
+#include <memory>
 #include <stdexcept>
 
 #include "demo.h"
@@ -37,12 +39,8 @@ constexpr double kGrow = 1.02;                                     // the step 0
 // size 3 .. 8.
 constexpr sa::Emitter kEmitter = {1.0, {100.0, 40.0, 25.0}, 0.4, false, 4.1, 200.0, 3.0};
 
-// The capture's rand() seed [0x4557f4] at the first frame of each run (snapshots f4776 and f5623; measured).
-const std::vector<uint32_t> kSeeds = {0x648bd8b0, 0x0eb92261};
-
 struct State {
     eng::ParticleSystem sys[3];
-    eng::WatcomRand rnd;
 };
 
 struct Hallu : Scene {
@@ -66,34 +64,43 @@ struct Hallu : Scene {
         physics.wind = Vec3(0, 0, 0);
         physics.drag = 0.01f;
         physics.gravity = Vec3(0, -1, 0);
-        runs = sa::runsOf(c, "hallu", kSeeds);
+        runs = sa::runsOf(c, "hallu");
         if (runs.empty()) throw std::runtime_error("hallu: the running order has no hallu");
         history.setFirst(runs.front().first);
+        // the frames' rand() calls in the program's sequence, from a state of its own
+        auto shadow = std::make_shared<State>();
+        reset(*shadow);
+        c.rands->frames["hallu"] = [this, &c, shadow](int pass, uint32_t& seed) {
+            eng::WatcomRand rnd{seed};
+            step(c, *shadow, pass, rnd);
+            seed = rnd.seed;
+        };
     }
 
-    // The particles of iteration k: each system's emitter 0x4018e8, then its step 0x401c24 (scene_particles 0x414168).
-    void step(State& s, int k) const {
+    static void reset(State& s) {
+        s = State{};
+        for (eng::ParticleSystem& ps : s.sys) ps.max = kMaxParticles;
+    }
+
+    // The particles of pass k: each system's emitter 0x4018e8, then its step 0x401c24 (scene_particles 0x414168).
+    void step(const Ctx& c, State& s, int k, eng::WatcomRand& rnd) const {
         const sa::Run* run = sa::runAt(runs, k);
         if (!run) return;   // piikit2's turn: hallu's systems are not stepped
-        if (k == run->first) s.rnd.seed = run->seed;
-        double f = kKeyRate * (k - run->base);
+        const hyper::Pass& p = c.timeline->passes()[size_t(k)];
+        double f = kKeyRate * (p.c - run->base);
         for (int i = 0; i < 3; i++) {
             s.sys[i].pos = sa::lightPos(scene.lights[size_t(lights[i])], f);
-            sa::emit(s.sys[i], kEmitter, s.rnd);
-            s.sys[i].step(physics, 1.0, kGrow);
+            sa::emit(s.sys[i], kEmitter, rnd, p.dt);
+            s.sys[i].step(physics, p.dt, kGrow);
         }
     }
 
     void render(Ctx& c, double r) override {
-        double it = c.iteration(r);
-        const State& st = history.at(
-            it,
-            [](State& s) {
-                s = State{};
-                for (eng::ParticleSystem& ps : s.sys) ps.max = kMaxParticles;
-            },
-            [this](State& s, int k) { step(s, k); });
-        double frac = it - std::floor(it);
+        const Ctx::FrameAt at = c.frameAt(r);
+        const State& st = history.at(at.pass, reset, [&](State& s, int k) {
+            eng::WatcomRand rnd{c.rands->seedAt(k)};
+            step(c, s, k, rnd);
+        });
 
         double f = kKeyRate * c.counter(r);
         eng::View view = eng::cameraView(scene.cameras[0], f, c.overlay->zoom(c, r));
@@ -102,7 +109,7 @@ struct Hallu : Scene {
         fr.env.lens = true;
         fr.clear(Vec3(0, 0, 0));
         fr.scene(scene);
-        for (const eng::ParticleSystem& ps : st.sys) fr.particles(ps, physics, frac, kGrow);
+        for (const eng::ParticleSystem& ps : st.sys) fr.particles(ps, physics, at.frac, kGrow, sa::dtOf(c, at.pass + 1));
         fr.flares(scene);
         fr.draw();
     }

@@ -45,10 +45,10 @@ struct Ball2 : Scene {
         perRow = c.exe->f64(kPerRow);
     }
 
-    // The music position (order * 64 + row) the iteration at record r reads, with the fraction of the row played
-    // (whole rows with kStepPerRow).
+    // The music position (order * 64 + row) main's read of the pass on screen at record r saw ([0x45db78] and
+    // [0x45db80]), with the fraction of the row played (whole rows with kStepPerRow).
     double position(const Ctx& c, double r) const {
-        const double at = hyper::kReadOffset + Ctx::iteration(kStepPerRow ? std::floor(r) : r);
+        const double at = c.readAt(kStepPerRow ? std::floor(r) : r);
         const auto& rows = c.music->rows;
         auto it = std::upper_bound(rows.begin(), rows.end(), at,
                                    [](double a, const Soundtrack::Row& row) { return a < row.at; });

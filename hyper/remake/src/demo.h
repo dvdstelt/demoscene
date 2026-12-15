@@ -3,14 +3,16 @@
 //
 // Time: everything is in screen refreshes of the original, counted as in hyper/re/full.frames: refresh k is record k
 // of the capture, on screen from program time (k + 1) / 59.94048 s (the 320x240 VESA modes are line-doubled 640x480
-// modes: 25.175 MHz / (800 x 525)). The original's main loop draws one picture per iteration: iteration c starts at
-// the retrace where the refresh counter [0x45dba0] becomes c, calls the part's frame routine, the writer's per-frame
-// draw 0x405a48 and the engine's end of frame 0x40c6fc, and its picture is record c + 432 (hyper/re/notes-core.md "The
-// clock"). The parts animate from their counter [0x45db9c] (refreshes since the part's start-up), from [0x498944]
-// (refreshes since the previous frame / 70) and from the music position. The remake's clock is fractional: a scene is
-// asked for the frame at, say, record 6000.37 and evaluates its motion there (iteration 5568.37, counter
-// 5568.37 - base); state the original steps once per drawn frame is stepped with TickStepper (replayed after a
-// backwards seek) and blended by the fraction.
+// modes: 25.175 MHz / (800 x 525)). The original's main loop draws one picture per pass: a pass waits for the
+// refresh counter [0x45dba0] to change (to c, its iteration), calls the part's frame routine, the writer's per-frame
+// draw 0x405a48 and the engine's end of frame 0x40c6fc, and runs the script (hyper/re/notes-core.md "The main loop").
+// The remake follows the capture's schedule of passes (hyper/timeline.h, frame_steps.h): the counter of each pass, the
+// refreshes since the previous one and the record from which its picture is shown. The parts animate from their
+// counter [0x45db9c] (refreshes since the part's start-up), from [0x498944] (refreshes since the previous frame / 70)
+// and from the music position. The remake's clock is fractional: a scene is asked for the frame at, say, record
+// 6000.37; Ctx::iteration gives the iteration on screen there (the capture's pass at a whole record, linear between
+// two pictures), counter(r) the part's counter; state the original steps once per drawn frame is stepped at the
+// capture's passes (Ctx::frameAt, with their dt; replayed after a backwards seek) and blended by the fraction.
 //
 // Playback, --start, --shots, --video and --bench use seconds of music time t (t = 0 at the display start of record
 // 431, music->refreshOf(t)); --refshots renders records of the capture directly.
@@ -29,6 +31,7 @@
 #include <typeindex>
 #include <vector>
 
+#include "hyper/rand_stream.h"
 #include "hyper/timeline.h"
 #include "pictures.h"
 #include "render.h"
@@ -44,7 +47,7 @@ struct Scene {
     // Draw the part's picture at record `r` (fractional) into ctx.out (already bound, viewport set, cleared to
     // black). ctx.seg is the run being drawn (the part, its records, its counter's base). Must be a pure function of
     // `r` as far as the viewer can tell: the player seeks, and shots / videos render arbitrary records in any order.
-    // Stepped state uses TickStepper. The writer's overlay and the end of frame are drawn over it by the framework.
+    // Stepped state steps at the capture's passes (Ctx::frameAt). The writer's overlay and the end of frame are drawn over it by the framework.
     virtual void render(Ctx& c, double r) = 0;
 };
 
@@ -137,11 +140,33 @@ struct Ctx {
 
     // ---- the run being drawn (set before render())
     const hyper::Segment* seg = nullptr;
-    // The iteration whose picture record r shows (fractional): r - 432.
-    static double iteration(double r) { return hyper::Timeline::iteration(r); }
+    // The iteration (the counter [0x45dba0] of the main-loop pass) whose picture record r shows, fractional: the
+    // capture's pass at the record that first shows it, linear in between (Timeline::iteration); within a run, held
+    // at the run's last pass after it.
+    double iteration(double r) const {
+        double x = timeline ? timeline->iteration(r) : r - hyper::kFirstRecord;
+        if (seg && timeline) x = std::min(x, double(timeline->passes()[size_t(seg->lastPass)].c));
+        return x;
+    }
     // The part's counter [0x45db9c] in that iteration (fractional): iteration(r) - seg->base. 1 in the run's first
-    // picture after a start-up.
+    // picture when the start-up took no refresh.
     double counter(double r) const { return seg ? iteration(r) - seg->base : iteration(r); }
+    // The pass on screen at record r for a part that steps state per drawn frame: the pass, the refreshes since its
+    // counter (0 .. the next pass's dt) and that as a fraction of the way to the next pass (0 at the run's last pass).
+    struct FrameAt {
+        int pass = 0;
+        double refreshes = 0;
+        double frac = 0;
+    };
+    FrameAt frameAt(double r) const;
+    // The instant (record scale) of the music position read that the picture at record r sees: main's read of the
+    // pass on screen, linear between two passes (meta1 and ball2 read [0x45db78] / [0x45db80]).
+    double readAt(double r) const { return timeline->readAt(iteration(r)); }
+    // The record whose picture is the one the pass `back` passes before the one on screen at r drew, at the same
+    // fraction of the way (piikit2's feedback and tvfin's screens show the previous frame).
+    double previousFrame(double r, int back = 1) const;
+    // The original's rand() sequence, shared by the parts, the writer and the end of frame (hyper/rand_stream.h).
+    hyper::RandStream* rands = nullptr;
 
     // The capture's record shown at refresh r (for checks).
     int captureRecord(double r) const { return int(std::floor(r)); }
@@ -212,6 +237,7 @@ private:
     std::map<std::string, std::unique_ptr<Scene>> scenes_;
     std::unique_ptr<Overlay> overlay_;
     hyper::Timeline timeline_;
+    hyper::RandStream rands_;
     PictureStore pictures_;
     Target frame_;
     Options opt_;

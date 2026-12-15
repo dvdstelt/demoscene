@@ -80,10 +80,10 @@ struct Meta1 : Scene {
         surface.init(*c.exe, kFine);
     }
 
-    // The frame routine's keyframe: ten per music row since 29:00 at the position the iteration reads, here with the
-    // fraction of the row.
+    // The frame routine's keyframe: ten per music row since 29:00 at the position main's read of the pass saw
+    // ([0x45db78], [0x45db80]), here with the fraction of the row.
     static double keyframe(const Ctx& c, double r) {
-        const double at = hyper::kReadOffset + c.iteration(r);
+        const double at = c.readAt(r);
         const auto& rows = c.music->rows;
         auto it = std::upper_bound(rows.begin(), rows.end(), at, [](double v, const Soundtrack::Row& w) { return v < w.at; });
         if (it == rows.begin()) return 0;
@@ -113,7 +113,9 @@ struct Meta1 : Scene {
         eng::View view = eng::cameraView(scene.cameras[0], f, c.overlay->zoom(c, r));
         eng::Xform at;
         at.t = object->tracks.pos.vec(f);   // 0x41bfc0: the blob's centre
-        placeBalls(std::max(0.0, c.counter(r)));
+        // the refreshes since the start-up's pass: the sum of the frames' dt
+        const double since = c.seg ? c.iteration(r) - c.timeline->passes()[size_t(c.seg->firstPass - 1)].c : 0.0;
+        placeBalls(std::max(0.0, since));
         surface.build(field, grid, blob);
 
         // the photograph copied into the back buffer

@@ -86,6 +86,31 @@ void placeholder(Ctx& c, const std::string& name, double r) {
 }
 }  // namespace
 
+Ctx::FrameAt Ctx::frameAt(double r) const {
+    FrameAt f;
+    if (!timeline) return f;
+    const std::vector<hyper::Pass>& ps = timeline->passes();
+    const double x = iteration(r);
+    int j = timeline->passOf(x);
+    if (seg) j = std::clamp(j, seg->firstPass, seg->lastPass);
+    f.pass = j;
+    if ((seg && j >= seg->lastPass) || size_t(j + 1) >= ps.size()) return f;
+    f.refreshes = std::clamp(x - ps[size_t(j)].c, 0.0, double(ps[size_t(j + 1)].dt));
+    f.frac = f.refreshes / ps[size_t(j + 1)].dt;
+    return f;
+}
+
+double Ctx::previousFrame(double r, int back) const {
+    const std::vector<hyper::Pass>& ps = timeline->passes();
+    const double x = iteration(r);
+    const int j = timeline->passOf(x);
+    const int k = std::max(0, j - back);
+    double u = 0;
+    if (size_t(j + 1) < ps.size()) u = (x - ps[size_t(j)].c) / ps[size_t(j + 1)].dt;
+    const double xk = ps[size_t(k)].c + u * ps[size_t(k + 1)].dt;
+    return timeline->recordOf(xk);
+}
+
 void Ctx::renderScene(const std::string& name, const hyper::Segment* s, double r, Target& t) {
     Target* saved = out;
     const hyper::Segment* savedSeg = seg;
@@ -229,6 +254,8 @@ bool Demo::init(const HyperExe& exe, const Soundtrack& music, int w, int h, cons
     ctx.pictures = &pictures_;
     if (!timeline_.build(exe, music, err)) return false;
     ctx.timeline = &timeline_;
+    rands_ = hyper::RandStream{};
+    ctx.rands = &rands_;
     if (!ctx.imageShader.build(kImageVS, kImageFS, "image") || !ctx.flatShader.build(kImageVS, kFlatFS, "flat")) {
         if (err) *err = "shader build failed";
         return false;
@@ -265,6 +292,7 @@ void Demo::release() {
     ctx.scenes = nullptr;
     overlay_.reset();
     ctx.overlay = nullptr;
+    ctx.rands = nullptr;
     ctx.shared_.clear();
     ctx.pool.clear();
     pictures_.release();

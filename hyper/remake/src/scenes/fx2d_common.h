@@ -93,8 +93,9 @@ inline void setTarget(const Ctx& c, const Shader& s) {
     s.set("fxRes", float(c.out ? c.out->w : c.w), float(c.out ? c.out->h : c.h));
 }
 
-// n = [0x45db9c] in the frame shown at record r: the part's counter in that iteration minus one (record k shows the
-// frame drawn with n = the counter of full.ticks - 1; hyper/re/PARTS.md, notes-fx2d.md section 4).
-inline double frameN(const Ctx& c, double r) { return c.counter(r) - 1.0; }
+// n = [0x45db9c] in the frame shown at record r: the part's counter at the pass's frame-routine call (one less than
+// full.ticks' counter of the record when the picture is shown in the record after the call; hyper/re/PARTS.md,
+// notes-fx2d.md section 4).
+inline double frameN(const Ctx& c, double r) { return c.counter(r); }
 
 }  // namespace fx2d
