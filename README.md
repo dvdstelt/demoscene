@@ -30,8 +30,8 @@ meets clone, 320×200 in true colour).
 | ![STARS remake](docs/images/stars.jpg) | ![DOPE remake](docs/images/dope.jpg) | ![clone meets clone remake](docs/images/clone.jpg) |
 | **[Inside](inside/) by CNCD** | **[Reve](reve/) by Pulse** | **[The Sea Robot of Love](okean/) by Orange** |
 | ![Inside remake](docs/images/inside.jpg) | ![Reve remake](docs/images/reve.jpg) | ![The Sea Robot of Love remake](docs/images/okean.jpg) |
-| **[Vivid Experiment](vividexp/) by Doomsday** | | |
-| ![Vivid Experiment remake](docs/images/vividexp.jpg) | | |
+| **[Vivid Experiment](vividexp/) by Doomsday** | **[Contrast](contrast/) by Oxygene** | |
+| ![Vivid Experiment remake](docs/images/vividexp.jpg) | ![Contrast remake](docs/images/contrast.jpg) | |
 
 ## The demos
 
@@ -47,6 +47,7 @@ meets clone, 320×200 in true colour).
 | [**Reve**](reve/) | Pulse | The Party '95, December 1995 | PC demo, 5th in the PC demo competition | [remake](reve/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn pictures, title and names and upscaled textures |
 | [**The Sea Robot of Love**](okean/) | Orange | The Party '95, December 1995 | 64k intro, 3rd in the PC intro competition | [remake](okean/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn font |
 | [**Vivid Experiment**](vividexp/) | Doomsday | Assembly '96, August 1996 | PC demo, 3rd in the PC demo competition | [remake](vividexp/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn pictures, photos, lettering and names |
+| [**Contrast**](contrast/) | Oxygene | Saturne Party '96, April 1996 | PC demo, winner of the PC demo competition | [remake](contrast/remake/), ported from the executable routine by routine and checked against an emulator capture |
 
 303 and Paper were coded by Statix, with music by Vic of Acme. JIZZ was coded by Jace, with music by Probe and a
 vector engine by Nix. STARS was coded by KARL and BARTi, with pictures by RA and music by Groo. DOPE was coded by
@@ -54,7 +55,7 @@ jmagic, with graphics and music by jugi. clone meets clone was coded by Echo, wi
 303's) and music by Simon. Inside was coded by Wili, Jouni and Juliet, with graphics by Destop and music by Yolk and
 Legend.
 
-All the remakes show high-resolution redraws of the originals' hand-drawn pictures: AI redraws made from the original
+All the remakes but Contrast show high-resolution redraws of the originals' hand-drawn pictures: AI redraws made from the original
 pictures and faithful to them (303 also shows its video clips restored with a video model). Start them with
 `--original-art` to see the original pixels instead.
 
@@ -153,6 +154,7 @@ Jouni and Juliet, graphics by Destop, music by Yolk and Legend, additional graph
 graphics by Antony and AJT, music by Shad. *The Sea Robot of Love* is by Orange: code by hoplite and dune, music by
 dune, font and graphics by der piipo, the player by Phantom (Oskari Tammelin), the 50 Hz mode by liket, PMODE by Tran.
 *Vivid Experiment* is by Doomsday: code by Doom and MRI, graphics by Dice and Damac, music by Wode and Swallow, the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran.
+*Contrast* is by Oxygene: code by Oxbab, 3D graphics by Spiral and Mon, pictures by Mon, music by Clawz of Impact, the MIDAS Sound System by Sahara Surfers, DOS/4GW by Rational Systems.
 The originals and everything in them
 remain theirs; the redrawn pictures are derived from their artists' work and stay under the same non-commercial
 terms. This project is a non-commercial tribute, not affiliated with them. See
