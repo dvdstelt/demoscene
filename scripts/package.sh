@@ -2,7 +2,7 @@
 # Packages a build of a remake as a release download: a MinGW build as a zip for Windows, a Linux build as a
 # tar.gz.
 #
-#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp> <windows|linux> [BUILD_DIR] [OUT_DIR]
+#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast> <windows|linux> [BUILD_DIR] [OUT_DIR]
 #
 # BUILD_DIR defaults to <repo>/<demo>/remake/build-win for Windows and <repo>/<demo>/remake/build for Linux (as in
 # the remakes' READMEs), OUT_DIR to <repo>/out. Writes OUT_DIR/<demo>-remake-windows-x64.zip or
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp> <windows|linux> [BUILD_DIR] [OUT_DIR]"
+usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast> <windows|linux> [BUILD_DIR] [OUT_DIR]"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 demo=${1:-}
@@ -41,6 +41,7 @@ inside) program=inside-remake ;;
 reve)  program=reve-remake ;;
 okean) program=okean-remake ;;
 vividexp) program=vividexp-remake ;;
+contrast) program=contrast-remake ;;
 *)     die "$usage" ;;
 esac
 case "$os" in
@@ -191,36 +192,40 @@ fi
 
 # ---------------------------------------------------------------- redrawn pictures
 # Every remake looks for an art folder next to the program (findArt in src/main.cpp); 303's also has
-# art/video/<CLIP>/ with the restored video frames.
+# art/video/<CLIP>/ with the restored video frames. A remake without redraws has no art folder, and its download has
+# none either.
 art=$repo/$demo/remake/art
-[ -f "$art/README.md" ] || die "$art/README.md not found"
-mkdir -p "$stage/art"
-n=0
-for f in "$art"/*.png "$art"/*.jpg; do
-    [ -f "$f" ] || continue
-    cp "$f" "$stage/art/"; n=$((n + 1))
-done
-[ "$n" -gt 0 ] || die "no pictures in $art"
-if [ -d "$art/video" ]; then
-    cp -r "$art/video" "$stage/art/"
-fi
-text "$art/README.md" "$stage/art/README.md"
-art_note='
+art_note=''
+if [ -d "$art" ]; then
+    [ -f "$art/README.md" ] || die "$art/README.md not found"
+    mkdir -p "$stage/art"
+    n=0
+    for f in "$art"/*.png "$art"/*.jpg; do
+        [ -f "$f" ] || continue
+        cp "$f" "$stage/art/"; n=$((n + 1))
+    done
+    [ "$n" -gt 0 ] || die "no pictures in $art"
+    if [ -d "$art/video" ]; then
+        cp -r "$art/video" "$stage/art/"
+    fi
+    text "$art/README.md" "$stage/art/README.md"
+    art_note='
 The pictures
 ------------
 The "art" folder holds high-resolution redraws of the original'"'"'s hand-drawn pictures: AI redraws made from the
 original pictures and faithful to them (art'"$sep"'README.md says how each was made and names its artist). The remake
 shows them by default; start it with --original-art to see the original pixels instead.
 '
-if [ -d "$art/video" ]; then
-    art_note="$art_note"'The "art'"$sep"'video" folder holds the video clips restored at high resolution with an AI video model;
+    if [ -d "$art/video" ]; then
+        art_note="$art_note"'The "art'"$sep"'video" folder holds the video clips restored at high resolution with an AI video model;
 --original-art shows the original frames as well.
 '
-fi
-if ls "$art"/tex_*.* >/dev/null 2>&1; then
-    art_note="$art_note"'The tex_* pictures are 4x upscales of textures that the effects read through their tables; the remake adds
+    fi
+    if ls "$art"/tex_*.* >/dev/null 2>&1; then
+        art_note="$art_note"'The tex_* pictures are 4x upscales of textures that the effects read through their tables; the remake adds
 their detail to the colours it computes from the original'"'"'s, and --original-art turns them off as well.
 '
+    fi
 fi
 
 # ---------------------------------------------------------------- README
@@ -377,6 +382,23 @@ colours.'
   --original-art    show the original pixels instead of the redrawn pictures
   --censor          cover the nude parts of the pictures with a mosaic
   --data DIR        the folder with the original VIVID.EXE, EXPRMNT1.XM and EXPRMNT2.XM
+  --art DIR         the folder with the redrawn pictures"
+elif [ "$demo" = contrast ]; then
+    title="Contrast by Oxygene - high resolution remake for $platform"
+    about='A re-implementation of "Contrast", the PC demo by Oxygene (code Oxbab, 3D graphics Spiral and Mon,
+music Clawz) that won the PC demo competition at Saturne Party '"'"'96; this is its final version of 1996. It plays
+the original'"'"'s effects, timing and music, rendered at any resolution in true colour instead of 320x200 in 256
+colours.'
+    zipfile=oxg_cont.zip
+    needed="CONTRAST.EXE (405,181 bytes), CONTRAST.BIN (2,595,696 bytes) and CONTRAST.XM (542,976 bytes)"
+    options="  --window          run in a window instead of fullscreen
+  --size 1280x960   window size
+  --start SECONDS   start position
+  --ss 2            render at twice the resolution and downsample (antialiasing)
+  --loop            restart at the end
+  --info            show the time, music position and part in the window title
+  --original-art    show the original pixels instead of the redrawn pictures
+  --data DIR        the folder with the original CONTRAST.EXE, CONTRAST.BIN and CONTRAST.XM
   --art DIR         the folder with the redrawn pictures"
 else
     title="Paper by Psychic Link - high resolution remake for $platform"

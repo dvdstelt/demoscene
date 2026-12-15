@@ -14,8 +14,8 @@ composition, pose, proportions, framing, colours and text; only resolution and d
 
 Only pictures that are drawn as they are: title cards, backgrounds, labels, logos, sprites, and textures whose
 pixels are shown. Generated textures and maps stay computed from the original, and so does anything an effect
-reads through palette indices (colour cycling, index arithmetic); hand-made textures and level maps that an effect
-reads through tables can get an upscale instead ([section 8](#8-textures-read-through-tables-upscale-them)). Some pictures can still be redrawn if the
+reads through palette indices (colour cycling, index arithmetic); every texture, map and sprite that an effect reads
+from the original files gets an upscale instead, in every remake ([section 8](#8-textures-read-through-tables-upscale-them)). Some pictures can still be redrawn if the
 redraw keeps what the effect needs; the decompiling notes say how each picture is used:
 
 - a shade map coloured through palette ramps (DOPE's logo) or shaded with a paper grain (Paper's sketch): redraw it

@@ -32,6 +32,9 @@ code, graphics, music, samples, vocals and text, are the work and property of th
 - **Vivid Experiment** by Doomsday (Assembly '96, 1996): code Doom and MRI, graphics Dice and Damac, music Wode
   ("Vivid") and Swallow ("Experiment II"). It uses the MIDAS Sound System by Sahara Surfers and PMODE/W by Daredevil
   and Tran. It also shows photos and pictures by others that the demo does not credit.
+- **Contrast** by Oxygene (Saturne Party '96, 1996; final version 1996): code Oxbab, 3D graphics Spiral and Mon,
+  soundtrack Clawz of Impact. It uses the MIDAS Sound System by Sahara Surfers and DOS/4GW by Rational Systems
+  (Tenberry Software).
 
 The remakes read the original files at run time, from the original release in `<demo>/original/` (in a download: the `original` folder next to the program). The source code
 here is a re-implementation written from an analysis of the originals. Data such as images, music, meshes, tables
