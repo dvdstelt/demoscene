@@ -15,7 +15,7 @@
 //   (mod 1024) with t the refreshes since the start-up, and the third angle B - C / 2 without the original's rounding
 //   of C / 2 (half a step at most).
 // - The surface (meta_common.h): the continuous field on a fine grid, vertices on the exact level, analytic normals,
-//   no seam streak.
+//   no seam streak; its texture coordinates are the ones the original's own triangles give.
 // The photograph is drawn from its redraw (art/metanain.png), or from the original pixels with --original-art.
 #include <algorithm>
 #include <cmath>

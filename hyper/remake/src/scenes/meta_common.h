@@ -17,10 +17,20 @@
 // - Normals: the original takes forward differences of the grid values (one-sided, at the grid's spacing) and
 //   normalises them through a 12-bit table; here the field's analytic gradient at the vertex, normalised. As in the
 //   original it points into the blob (towards the centres): the engine's environment map reads it as stored.
-// - Texture coordinates: as the original, u = 4 + 4 atan2(z, x) / pi, v = 4 + 4 atan2(z, y) / pi from the vertex's
-//   position in the object's space (8 repeats around the blob). A polygon that crosses the atan2 seam interpolates
-//   across all 8 repeats in the original (a streak of compressed texture along the seam); here its corners are taken
-//   on the same side of the seam, which is the same texel (the coordinates differ by 8 whole repeats).
+// - Texture coordinates: the original gives each vertex u = 4 + 4 atan2(z, x) / pi and v = 4 + 4 atan2(z, y) / pi
+//   (or, with beISO's flag +0x184 bit 0, which metamap sets, v = 4 + 4 y / h) from its position in the object's space,
+//   and interpolates them linearly over its large triangles. The angles have poles on the y and the x axis, which
+//   cross the blobs: evaluated at every vertex of the fine surface they fan the texture out in long radial streaks
+//   from where an axis meets the surface, which the original does not show (its few vertices near a pole make a
+//   small patch of compressed texture there instead). So the fine surface takes the texture coordinates of the
+//   original's own surface: beISO's polygonisation is made on its grid as the original makes it (vertices by linear
+//   interpolation of the grid values along the cell edges, 0x41a7fc's coordinates at them), and every fine vertex
+//   takes the coordinates that the original's triangle nearest to it gives at its nearest point (in the same cell of
+//   beISO's grid, or in the cells around it; the exact ones where the original has no triangle nearby). Away from the
+//   poles these are the exact coordinates to a small fraction of a repeat. A polygon that crosses the atan2 seam
+//   interpolates across all 8 repeats in the original (a streak of compressed texture along the seam); here the
+//   corners of the original's triangles and of the fine faces are taken on the same side of the seam, which is the
+//   same texel (the coordinates differ by 8 whole repeats).
 // - Kept: only the region the original polygonises, the first N - 1 cells of the grid on each axis ([-h, h - 2h / N]
 //   on every axis: the last row of cells is never visited); the surface ends open where it leaves that box, as in the
 //   original. The corner numbering and the face order of the tables (each triangle's corners reversed, which makes
@@ -45,6 +55,7 @@ constexpr uint32_t kTriTable = 0x458120;     // 256 x 16 bytes: its triangles' e
 constexpr uint32_t kIsoLevel = 0x4197e7;     // the level beISO's constructor 0x419550 sets: mov [ecx + 0x174], imm32
 constexpr uint32_t kUvBase = 0x451c28;       // 4.0 (double): the vertex routine 0x41a7fc's u, v = 4 + 4 atan2 / pi
 constexpr uint32_t kInvPi = 0x451c30;        // 1 / pi (double)
+constexpr uint32_t kHalfScale = 0x451c10;    // 0.5 (double): beISO's constructor's +0x1d4 = 1 / (size x 0.5 x N) = 1 / h
 
 // The addresses of a field function's constants (doubles): R = k h, the threshold, and Wyvill's coefficients.
 struct KernelConstants {
@@ -97,6 +108,7 @@ struct Field {
 struct Grid {
     int n = 16;          // +0x178
     float cell = 45;     // +0x170
+    bool linearV = false;   // +0x184 bit 0 (metamap's start-up sets it): v = 4 + 4 y / h instead of the angle
     float half() const { return cell * 0.5f * float(n); }   // +0x17c
 };
 
@@ -125,6 +137,7 @@ public:
         iso_ = exe.f32(kIsoLevel);
         uvBase_ = float(exe.f64(kUvBase));
         uvScale_ = float(exe.f64(kUvBase) * exe.f64(kInvPi));
+        halfScale_ = float(exe.f64(kHalfScale));
         fine_ = std::max(1, fine);
     }
 
@@ -133,6 +146,8 @@ public:
         lo_ = -g.half();
         step_ = g.cell / float(fine_);
         pts_ = (g.n - 1) * fine_ + 1;
+        linearV_ = g.linearV;
+        vScale_ = uvBase_ / (g.cell * halfScale_ * float(g.n));   // 4 x [+0x1d4]
         const size_t points = size_t(pts_) * size_t(pts_) * size_t(pts_);
         val_.resize(points);
         in_.resize(points);
@@ -141,6 +156,7 @@ public:
         layers_.resize(size_t(pts_));
         reach_ = std::sqrt(f.kernel.thr);
         parallelFor(pts_, [&](int z) { sample(f, z); });
+        coarse(g.n);
         parallelFor(pts_, [&](int z) { vertices(f, z); });
         first_.assign(size_t(pts_) + 1, 0);
         for (int z = 0; z < pts_; z++) first_[size_t(z) + 1] = first_[size_t(z)] + int(layers_[size_t(z)].verts.size());
@@ -164,6 +180,12 @@ private:
     static constexpr int kEdge[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
                                          {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
 
+    // A triangle of the original's own surface (beISO's grid) with its corners' texture coordinates.
+    struct CoarseTri {
+        Vec3 p[3];
+        float uv[3][2];
+    };
+
     // What one layer of the grid makes: the vertices on the edges from its points, the faces of its cells.
     struct Layer {
         std::vector<Vec3> verts, normals;
@@ -173,7 +195,8 @@ private:
 
     uint32_t edges_[256] = {};
     uint8_t tris_[256][16] = {};
-    float iso_ = 0.12f, uvBase_ = 4, uvScale_ = 1;
+    float iso_ = 0.12f, uvBase_ = 4, uvScale_ = 1, halfScale_ = 0.5f, vScale_ = 0;
+    bool linearV_ = false;
     int fine_ = 1;
     float lo_ = 0, step_ = 1, reach_ = 0;
     int pts_ = 2;
@@ -182,6 +205,9 @@ private:
     std::vector<uint8_t> row_;    // per row of points along x (y, z): 0 all outside, 1 all inside, 2 both
     std::vector<int> cache_;      // the vertex on the x, y, z edge from each point (in its layer), where it has one
     std::vector<Layer> layers_;
+    std::vector<CoarseTri> coarse_;   // the original's triangles, cell by cell
+    std::vector<int> coarseFirst_;    // per cell of beISO's grid: its first triangle (and one past the last cell's)
+    int cells_ = 1;                   // cells of beISO's grid per axis that are polygonised (N - 1)
     std::vector<int> first_;      // each layer's first vertex in the mesh
 
     float coord(int i) const { return lo_ + float(i) * step_; }
@@ -276,9 +302,146 @@ private:
         const float len = n.len();
         l.verts.push_back(p);
         l.normals.push_back(len > 0 ? n * (1.0f / len) : Vec3(0, 1, 0));
-        l.uv.push_back(uvBase_ + uvScale_ * std::atan2(p.z, p.x));
-        l.uv.push_back(uvBase_ + uvScale_ * std::atan2(p.z, p.y));
+        float uv[2];
+        uvAt(p, uv);
+        l.uv.push_back(uv[0]);
+        l.uv.push_back(uv[1]);
         return int(l.verts.size()) - 1;
+    }
+
+    // 0x41a7fc's texture coordinates at p: the angle around y (u), and the angle around x or the height (v).
+    void exactUv(const Vec3& p, float uv[2]) const {
+        uv[0] = uvBase_ + uvScale_ * std::atan2(p.z, p.x);
+        uv[1] = linearV_ ? uvBase_ + vScale_ * p.y : uvBase_ + uvScale_ * std::atan2(p.z, p.y);
+    }
+
+    // The original's surface on beISO's own grid (0x41997c, 0x41a7fc): the cells 0 .. N - 2, the vertices by linear
+    // interpolation of the grid values along the cell edges, their texture coordinates, each triangle's corners on
+    // the side of the seam of its first corner. The grid's points are every `fine`-th point of the fine grid.
+    void coarse(int n) {
+        cells_ = std::max(1, n - 1);
+        coarse_.clear();
+        coarseFirst_.assign(size_t(cells_) * size_t(cells_) * size_t(cells_) + 1, 0);
+        const float turn = uvScale_ * 6.28318531f;
+        size_t cell = 0;
+        for (int z = 0; z < cells_; z++)
+            for (int y = 0; y < cells_; y++)
+                for (int x = 0; x < cells_; x++, cell++) {
+                    coarseFirst_[cell] = int(coarse_.size());
+                    float val[8];
+                    int code = 0;
+                    for (int i = 0; i < 8; i++) {
+                        val[i] = val_[index((x + kCorner[i][0]) * fine_, (y + kCorner[i][1]) * fine_,
+                                            (z + kCorner[i][2]) * fine_)];
+                        if (val[i] < iso_) code |= 1 << i;
+                    }
+                    const uint32_t e = edges_[code];
+                    if (!e) continue;
+                    Vec3 vp[12];
+                    float vuv[12][2];
+                    for (int i = 0; i < 12; i++) {
+                        if (!(e & (1u << i))) continue;
+                        const int a = kEdge[i][0], b = kEdge[i][1];
+                        const Vec3 pa(coord((x + kCorner[a][0]) * fine_), coord((y + kCorner[a][1]) * fine_),
+                                      coord((z + kCorner[a][2]) * fine_));
+                        const Vec3 pb(coord((x + kCorner[b][0]) * fine_), coord((y + kCorner[b][1]) * fine_),
+                                      coord((z + kCorner[b][2]) * fine_));
+                        const float mu = (iso_ - val[a]) / (val[b] - val[a]);
+                        vp[i] = pa + (pb - pa) * mu;
+                        exactUv(vp[i], vuv[i]);
+                    }
+                    const uint8_t* t = tris_[code];
+                    for (int i = 0; i + 2 < 16 && t[i] != 0xff; i += 3) {
+                        CoarseTri tri;
+                        for (int k = 0; k < 3; k++) {
+                            tri.p[k] = vp[t[i + k]];
+                            float u = vuv[t[i + k]][0], v = vuv[t[i + k]][1];
+                            if (k > 0) {
+                                u += turn * std::round((tri.uv[0][0] - u) / turn);
+                                if (!linearV_) v += turn * std::round((tri.uv[0][1] - v) / turn);
+                            }
+                            tri.uv[k][0] = u;
+                            tri.uv[k][1] = v;
+                        }
+                        coarse_.push_back(tri);
+                    }
+                }
+        coarseFirst_[cell] = int(coarse_.size());
+    }
+
+    // The weights of a, b and c of the point of triangle abc nearest to p.
+    static void nearest(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& c, float w[3]) {
+        const Vec3 ab = b - a, ac = c - a, ap = p - a;
+        const float d1 = ab.dot(ap), d2 = ac.dot(ap);
+        w[0] = 1, w[1] = 0, w[2] = 0;
+        if (d1 <= 0 && d2 <= 0) return;
+        const Vec3 bp = p - b;
+        const float d3 = ab.dot(bp), d4 = ac.dot(bp);
+        if (d3 >= 0 && d4 <= d3) {
+            w[0] = 0, w[1] = 1;
+            return;
+        }
+        const float vc = d1 * d4 - d3 * d2;
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+            const float t = d1 / (d1 - d3);
+            w[0] = 1 - t, w[1] = t;
+            return;
+        }
+        const Vec3 cp = p - c;
+        const float d5 = ab.dot(cp), d6 = ac.dot(cp);
+        if (d6 >= 0 && d5 <= d6) {
+            w[0] = 0, w[2] = 1;
+            return;
+        }
+        const float vb = d5 * d2 - d1 * d6;
+        if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+            const float t = d2 / (d2 - d6);
+            w[0] = 1 - t, w[2] = t;
+            return;
+        }
+        const float va = d3 * d6 - d5 * d4;
+        if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+            const float t = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+            w[0] = 0, w[1] = 1 - t, w[2] = t;
+            return;
+        }
+        if (!(va + vb + vc > 0)) return;
+        const float den = 1.0f / (va + vb + vc);
+        w[1] = vb * den, w[2] = vc * den, w[0] = 1 - w[1] - w[2];
+    }
+
+    // The texture coordinates the original's triangles give the point of its surface nearest to p, from the cell of
+    // beISO's grid that holds p or, where the original has no triangle there, from the cells around it; the exact ones
+    // where it has none nearby.
+    void uvAt(const Vec3& p, float uv[2]) const {
+        const float cell = step_ * float(fine_);
+        int c[3];
+        const float pc[3] = {p.x, p.y, p.z};
+        for (int a = 0; a < 3; a++) c[a] = std::clamp(int(std::floor((pc[a] - lo_) / cell)), 0, cells_ - 1);
+        float best = INFINITY;
+        auto search = [&](int x, int y, int z) {
+            if (x < 0 || y < 0 || z < 0 || x >= cells_ || y >= cells_ || z >= cells_) return;
+            const size_t k = (size_t(z) * size_t(cells_) + size_t(y)) * size_t(cells_) + size_t(x);
+            for (int i = coarseFirst_[k]; i < coarseFirst_[k + 1]; i++) {
+                const CoarseTri& t = coarse_[size_t(i)];
+                float w[3];
+                nearest(p, t.p[0], t.p[1], t.p[2], w);
+                const Vec3 q = t.p[0] * w[0] + t.p[1] * w[1] + t.p[2] * w[2];
+                const float d = (q - p).dot(q - p);
+                if (d < best) {
+                    best = d;
+                    uv[0] = t.uv[0][0] * w[0] + t.uv[1][0] * w[1] + t.uv[2][0] * w[2];
+                    uv[1] = t.uv[0][1] * w[0] + t.uv[1][1] * w[1] + t.uv[2][1] * w[2];
+                }
+            }
+        };
+        search(c[0], c[1], c[2]);
+        if (best == INFINITY)
+            for (int dz = -1; dz <= 1; dz++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (dx || dy || dz) search(c[0] + dx, c[1] + dy, c[2] + dz);
+        if (best == INFINITY) exactUv(p, uv);
     }
 
     // The faces of the cells of layer z (0x41997c's loop body): the cube index (bit i: corner i below the level),
@@ -320,7 +483,7 @@ private:
                         float u = uv[edge][0], v = uv[edge][1];
                         if (k > 0) {   // on the side of the seam of the first corner
                             u += turn * std::round((face.uv[0][0] - u) / turn);
-                            v += turn * std::round((face.uv[0][1] - v) / turn);
+                            if (!linearV_) v += turn * std::round((face.uv[0][1] - v) / turn);
                         }
                         face.uv[k][0] = u;
                         face.uv[k][1] = v;

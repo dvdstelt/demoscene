@@ -16,7 +16,8 @@
 // at the start-up and at each pass's frame (hyper/rand_stream.h; this part's calls go into it).
 //
 // Evaluated exactly instead of the original's shortcuts: the surface (meta_common.h): the continuous field on a fine
-// grid, vertices on the exact level, analytic normals, no seam streak.
+// grid, vertices on the exact level, analytic normals, no seam streak; its texture coordinates are the ones the
+// original's own triangles give (u around the y axis, v up the blob: the start-up sets beISO's flag +0x184).
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -90,6 +91,7 @@ struct Metamap : Scene {
         materials = {m};
         grid.n = std::clamp(int(x.s32(kGridN)), 1, 64);
         grid.cell = x.f32(kGridCell);
+        grid.linearV = true;   // 0x4066d8: iso +0x184 = 1, v = 4 + 4 y / h (the texture runs up the blob, u around y)
         field.kernel.set(x, kKernel, grid.half());
         field.balls.resize(kBalls);
         surface.init(x, kFine);
