@@ -36,6 +36,8 @@ At first the remake modelled a machine that draws a picture at every refresh. Th
 
 The other remakes replay their capture's frame steps where this matters (Inside's intro and water, Paper's flock, JIZZ's phases), and so does this one. A hook in the emulator logs every pass of the main loop (`re/models/core/hooks_clock.py`): the refresh counter it saw, the instant of its position read and the record from which the capture shows its picture. `remake/tools/frame_steps.py` checks the log against the capture and writes the 9,734 passes into `remake/src/hyper/frame_steps.h`, as values measured from the capture. The timeline runs the script in these passes, so all 19 runs start on the capture's record with its counters; what the original steps per picture is stepped at the same passes and blended between them; and the parts and the writer share one rand() sequence from the capture's seed, which matches the capture's at every pass. The mean difference from the capture over 95 records fell from 9.3 to 4.6.
 
+With the balls in the right places, one difference was left in metamap: long texture streaks that radiate from a point, where the capture shows the texture's swirls at an even scale. metamap's start-up sets a flag in the metaball object that makes the texture's v run up the blob instead of around the x axis, and the port had missed it. The fine surface now also takes its texture coordinates from the original's coarse triangles, so the pole that remains looks as small as in the original.
+
 ## The redraws
 
 Twenty-seven pictures were redrawn, all but one with ChatGPT, following [../../docs/redrawing-pictures.md](../../docs/redrawing-pictures.md); [`remake/art/README.md`](../remake/art/README.md) has the prompts and the fits.
