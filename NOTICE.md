@@ -37,12 +37,13 @@ code, graphics, music, samples, vocals and text, are the work and property of th
   (Tenberry Software).
 - **You Am I You Am The Robot** by Orange (The Gathering '96, 1996): code and music dune, graphics der piipo,
   project management lemming. It uses PMODE by Tran and the module player of The Sea Robot of Love.
+- **Hyperventilation** by Byterapers Inc (Remedy '98, 1998): code Mr.Sex and Gurdan, visuals Mistral, Mike and Jate, music Yolk and Legend of CNCD. It uses the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran and zlib by Jean-loup Gailly and Mark Adler. It also shows photographs of ABBA and pictures of their song lyrics that the demo does not credit.
 
 The remakes read the original files at run time, from the original release in `<demo>/original/` (in a download: the `original` folder next to the program). The source code
 here is a re-implementation written from an analysis of the originals. Data such as images, music, meshes, tables
 and text is never copied into it.
 
-The remakes also include redrawn versions of the originals' hand-drawn pictures, and of Inside's and Vivid Experiment's photos of people
+The remakes also include redrawn versions of the originals' hand-drawn pictures, and of Inside's, Vivid Experiment's and Hyperventilation's photos of people
 (in each `<demo>/remake/art/`): high-resolution AI redraws made from the original pictures, faithful to them (three of Vivid Experiment's pin-ups are versions the maintainer chose that differ more), and
 shown instead of the original pixels unless `--original-art` is given. Inside's remake also includes 4× upscales of
 its textures, made with Real-ESRGAN. 303's remake also includes its video clips

@@ -31,7 +31,8 @@ okean) name="The Sea Robot of Love"; about="*The Sea Robot of Love*, the 64k int
 vividexp) name="Vivid Experiment"; about="*Vivid Experiment* by Doomsday, the PC demo that placed 3rd at Assembly '96" ;;
 contrast) name="Contrast";        about="*Contrast* by Oxygene, the PC demo that won at Saturne Party '96 (final version 1996)" ;;
 robot) name="You Am I You Am The Robot"; about="*You Am I You Am The Robot*, the 64k intro by Orange that won at The Gathering '96" ;;
-*) die "$tag is not <demo>-v<version> for one of 303, paper, jizz, stars, dope, clone, inside, reve, okean, vividexp, contrast, robot" ;;
+hyper) name="Hyperventilation";  about="*Hyperventilation* by Byterapers Inc, the PC demo that placed 2nd at Remedy '98" ;;
+*) die "$tag is not <demo>-v<version> for one of 303, paper, jizz, stars, dope, clone, inside, reve, okean, vividexp, contrast, robot, hyper" ;;
 esac
 [ "$version" != "$tag" ] && [ -n "$version" ] || die "$tag has no version after -v"
 
