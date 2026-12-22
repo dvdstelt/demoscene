@@ -34,6 +34,8 @@ Outputs (prefix --out), one record per displayed video frame:
                 start address used, CRTC start writes so far, frames the part has drawn, mode, main CS:EIP
   <out>.clock   the frame clock: a line each time a part looks for a key (int 16h, once per frame it draws): part,
                 frame of the part, time (s), video frame, timer count [7CCDh], music tick, order, row, speed counter
+  <out>.vsync   the same for every call of a part's wait for the vertical retrace: part, return address, time (s), video
+                frame, timer count, music tick, order, row, speed counter
   <out>.gus     GUS register / port writes: `<music tick> v<voice> r<reg> <value>` / `<music tick> p<port> <value>`,
                 plus `<music tick> irq <status> <time>` before each handler run (t = timer, r = ramp, w = wave);
                 music tick = GUS timer-2 interrupts served so far
@@ -48,6 +50,7 @@ import argparse
 import ctypes
 import os
 import pickle
+import re
 import signal
 import struct
 import sys
@@ -82,6 +85,7 @@ LOADFILE = 0x1898c            # load overlay file esi
 RUNPART = 0x1de1a             # main's far call into the part it loaded last
 PLAYER = {'order': 0x63fe, 'row': 0x63ff, 'count': 0x6405}   # player variables (code32)
 TIMER = 0x7ccd                # dword: timer interrupts (IRQ 0) so far; the parts count time in it
+VSYNC = bytes.fromhex('66bada03eca80875fbeca80874fb')     # the start of the parts' routine that waits for the retrace
 OWN = {'sys': 0x18390, 'end': 0x1eb5a}                        # main's own parts: the picture and the end pictures
 
 
@@ -697,6 +701,7 @@ class Machine:
         self.frames = None
         self.ticks = None
         self.snap_frames = set()
+        self.vsync_hooks = []
         self.init_memory()
         self.hooks()
 
@@ -764,6 +769,8 @@ class Machine:
             pm.hook_add(UC_HOOK_CODE, self.pm_service, None, C32 + a, C32 + a)
         pm.hook_add(UC_HOOK_CODE, self.on_load, None, C32 + LOADFILE, C32 + LOADFILE)
         pm.hook_add(UC_HOOK_CODE, self.on_part, None, C32 + RUNPART, C32 + RUNPART)
+        at = open(self.a.image, 'rb').read().find(VSYNC)         # main's own wait for the retrace
+        pm.hook_add(UC_HOOK_CODE, self.on_vsync, None, C32 + at, C32 + at)
         for p, sub in OWN.items():
             pm.hook_add(UC_HOOK_CODE, self.on_own_part, p, C32 + sub, C32 + sub)
         pm.hook_add(UC_HOOK_INSN, self.on_in, None, 1, 0, UC_X86_INS_IN)
@@ -786,15 +793,38 @@ class Machine:
 
     def on_part(self, uc, addr, size, _):
         if self.st.pop('resumed', False):                      # the same call again, after the snapshot stop
+            self.hook_vsync(int(self.st['part']))
             return
         n = self.st['loaded'].pop()
+        if self.skipped('%02d' % n):
+            self.pm.reg_write(UC_X86_REG_EIP, RUNPART + 7)     # past the far call
+            return
         self.st['resumed'] = self.a.snap_parts
+        self.hook_vsync(n)
         self.start_part('%02d' % n)
 
     def on_own_part(self, uc, addr, size, name):
         if name == 'end':
             self.st['loaded'] = []
+        if self.skipped(name):                                 # return to main
+            esp = self.pm.reg_read(UC_X86_REG_ESP)
+            self.pm.reg_write(UC_X86_REG_ESP, esp + 4)
+            self.pm.reg_write(UC_X86_REG_EIP, struct.unpack('<I', self.rd(C32 + esp, 4))[0])
+            return
         self.start_part(name)
+
+    def skipped(self, name):
+        """--from-part: main's parts before the wanted one are not run; at its start the music gets its position"""
+        if not self.a.from_part:
+            return False
+        part, pos = self.a.from_part.split('@')
+        if name != part:
+            return True
+        self.a.from_part = ''
+        order, row = (int(x) for x in pos.split(':'))
+        for k, v in (('order', order), ('row', row), ('count', 1)):
+            self.wr(C32 + PLAYER[k], [v])
+        return False
 
     def start_part(self, name):
         st = self.st
@@ -816,6 +846,24 @@ class Machine:
         self.clock.write('%s %d %.6f %d %d %d %d %d %d\n' % (
             st['part'], st['drawn'], self.t_io(), st['frame'], struct.unpack('<I', self.rd(C32 + TIMER, 4))[0],
             st['mtick'], o, r, c))
+
+    def hook_vsync(self, n):
+        """log every call of part n's routine that waits for the vertical retrace"""
+        for h in self.vsync_hooks:
+            self.pm.hook_del(h)
+        img = open(os.path.join(UNP, 'beta' if self.a.beta else '', 'files', '%02d.bin' % n), 'rb').read()[0x20:]
+        base = self.base(0x50)
+        at = [m.start() for m in re.finditer(re.escape(VSYNC), img)]
+        self.vsync_hooks = [self.pm.hook_add(UC_HOOK_CODE, self.on_vsync, None, base + a, base + a) for a in at]
+
+    def on_vsync(self, uc, addr, size, _):
+        st = self.st
+        esp = self.pm.reg_read(UC_X86_REG_ESP)
+        ret = struct.unpack('<I', self.rd(C32 + esp, 4))[0]
+        o, r, c = (self.rd(C32 + PLAYER[k], 1)[0] for k in ('order', 'row', 'count'))
+        self.vlog.write('%s %x %.6f %d %d %d %d %d %d\n' % (
+            st['part'], ret, self.t_io(), st['frame'], struct.unpack('<I', self.rd(C32 + TIMER, 4))[0], st['mtick'], o,
+            r, c))
 
     def stop_at(self, t):
         self.st['stop_t'] = t
@@ -1398,6 +1446,8 @@ class Machine:
             self.pm.mmio_map(0xa0000, 0x10000, self.mmio_read, None, self.mmio_write, None)
         else:
             self.pm.mem_write(0xa0000, d['vram'])
+        if self.st['part'].isdigit() and not self.st.get('resumed'):
+            self.hook_vsync(int(self.st['part']))
         print('resumed at frame %d (part %s, music %s)' % (self.st['frame'], self.st['part'], self.music()),
               flush=True)
 
@@ -1415,6 +1465,8 @@ def main():
     ap.add_argument('--snap', default=os.path.join(RE, 'snaps', '{tag}.snap'),
                     help='where snapshots are saved ({frame}, {tag} = part_<addr> or f<frame>)')
     ap.add_argument('--load', metavar='SNAP', help='resume from this snapshot')
+    ap.add_argument('--from-part', default='', metavar='PART@ORDER:ROW', help='skip the parts before this one (03 .. 14, '
+                    'sys, end) and start it at this music position (decimal): a quick look, not for the reference')
     ap.add_argument('--answers', default='m', help="the keys for main's prompts: b = big screen, m = monitor")
     ap.add_argument('--no-vesa', action='store_true', help='hide the VESA BIOS (the picture is shown in low resolution)')
     ap.add_argument('--args', default='', help='command line of the program (e.g. /N)')
@@ -1437,6 +1489,8 @@ def main():
     m.index.write(bytes(8))
     m.clock = open(a.out + '.clock', 'w', buffering=1)
     m.clock.write('# part drawn time_s frame timer mtick order row speedcount\n')
+    m.vlog = open(a.out + '.vsync', 'w', buffering=1)
+    m.vlog.write('# part caller time_s frame timer mtick order row speedcount\n')
     m.ticks = open(a.out + '.ticks', 'w', buffering=1)
     m.ticks.write('# frame time_s order row speedcount mtick part start flips drawn mode eip\n')
     try:
@@ -1448,6 +1502,7 @@ def main():
         m.index.close()
         m.ticks.close()
         m.clock.close()
+        m.vlog.close()
         print('unknown ports in', m.st.get('unk_in'), 'out', m.st.get('unk_out'))
 
 
