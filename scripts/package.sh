@@ -2,7 +2,7 @@
 # Packages a build of a remake as a release download: a MinGW build as a zip for Windows, a Linux build as a
 # tar.gz.
 #
-#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast|robot|hyper> <windows|linux> [BUILD_DIR] [OUT_DIR]
+#   scripts/package.sh <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast|robot|hyper|fashion> <windows|linux> [BUILD_DIR] [OUT_DIR]
 #
 # BUILD_DIR defaults to <repo>/<demo>/remake/build-win for Windows and <repo>/<demo>/remake/build for Linux (as in
 # the remakes' READMEs), OUT_DIR to <repo>/out. Writes OUT_DIR/<demo>-remake-windows-x64.zip or
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast|robot|hyper> <windows|linux> [BUILD_DIR] [OUT_DIR]"
+usage="usage: $0 <303|paper|jizz|stars|dope|clone|inside|reve|okean|vividexp|contrast|robot|hyper|fashion> <windows|linux> [BUILD_DIR] [OUT_DIR]"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 demo=${1:-}
@@ -44,6 +44,7 @@ vividexp) program=vividexp-remake ;;
 contrast) program=contrast-remake ;;
 robot) program=robot-remake ;;
 hyper) program=hyper-remake ;;
+fashion) program=fashion-remake ;;
 *)     die "$usage" ;;
 esac
 case "$os" in
@@ -434,6 +435,23 @@ the original'"'"'s effects, timing and music, rendered at any resolution instead
   --info            show the time, music position and part in the window title
   --original-art    show the original pixels instead of the redrawn pictures
   --data DIR        the folder with the original HYPER.exe, Hyper.dat and Hypermmx.xm
+  --art DIR         the folder with the redrawn pictures"
+elif [ "$demo" = fashion ]; then
+    title="Fashion by Logic Design - high resolution remake for $platform"
+    about='A re-implementation of "Fashion", the PC demo by Logic Design (code Jace and Balance, graphics Danny and
+Lowlife, music Jenkins and Rogue) that won the PC demo competition at X'"'"'96. It plays the original'"'"'s effects, timing
+and music, rendered at any resolution in true colour instead of 320x200 in 256 colours.'
+    zipfile=fashion.zip
+    needed="FASHION.EXE (2,113,053 bytes)"
+    options="  --window          run in a window instead of fullscreen
+  --size 1280x960   window size
+  --start SECONDS   start position
+  --ss 2            render at twice the resolution and downsample (antialiasing)
+  --loop            restart at the end
+  --info            show the time, music position and part in the window title
+  --original-art    show the original pixels instead of the redrawn pictures
+  --censor          show the two pictures with nude figures as a coarse mosaic
+  --exe FILE        the original FASHION.EXE
   --art DIR         the folder with the redrawn pictures"
 else
     title="Paper by Psychic Link - high resolution remake for $platform"

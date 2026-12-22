@@ -1,0 +1,4 @@
+# Checks of parts 07 and 08
+
+- `parts.py 07|08 RECORD ...`: both parts in integers, as in the program (`../engine/engine.py` with the parts' own project, mix and motion). It makes a record of the capture (`dump/full.*`) from the record before it and a newly drawn object, for several frame counts, and prints how many pixels differ: 0 to about 40 of 42,560 (part 07) and 4 to 16 of 30,720 cells (part 08) for the right count, thousands for its neighbours. While part 07's blob is cut off by the top of the screen it is several hundred.
+- `align.py REMAKE 07|08 [--offsets 0,-0.5,0.5] [--sheet OUT.jpg] RECORD ...`: the remake's pictures against the capture, also with the remake shifted in time. Part 08's scan lines are mixed first, as light, the way the remake does it, which `remake/tools/compare.py` cannot do.

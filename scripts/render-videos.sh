@@ -54,7 +54,8 @@ remake_range() {
 # options of the remake's --video for a video that is to be published
 remake_options() {
   case $1 in
-    vividexp) echo "--censor" ;;   # the nude parts of the pictures as a mosaic (the comparison's capture is not)
+    # the nude parts of the pictures (Fashion: the two pictures) as a mosaic; the comparison's capture is not
+    vividexp|fashion) echo "--censor" ;;
   esac
 }
 # frames2mp4.py options that make the capture's video start at the remake's time 0

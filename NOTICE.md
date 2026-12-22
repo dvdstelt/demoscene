@@ -38,6 +38,7 @@ code, graphics, music, samples, vocals and text, are the work and property of th
 - **You Am I You Am The Robot** by Orange (The Gathering '96, 1996): code and music dune, graphics der piipo,
   project management lemming. It uses PMODE by Tran and the module player of The Sea Robot of Love.
 - **Hyperventilation** by Byterapers Inc (Remedy '98, 1998): code Mr.Sex and Gurdan, visuals Mistral, Mike and Jate, music Yolk and Legend of CNCD. It uses the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran and zlib by Jean-loup Gailly and Mark Adler. It also shows photographs of ABBA and pictures of their song lyrics that the demo does not credit.
+- **Fashion** by Logic Design (X'96, 1996): code Jace and Balance, graphics Danny and Lowlife, music Jenkins and Rogue. It uses PMODE by Tran.
 
 The remakes read the original files at run time, from the original release in `<demo>/original/` (in a download: the `original` folder next to the program). The source code
 here is a re-implementation written from an analysis of the originals. Data such as images, music, meshes, tables

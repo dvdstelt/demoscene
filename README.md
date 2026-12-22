@@ -32,8 +32,8 @@ meets clone, 320×200 in true colour).
 | ![Inside remake](docs/images/inside.jpg) | ![Reve remake](docs/images/reve.jpg) | ![The Sea Robot of Love remake](docs/images/okean.jpg) |
 | **[Vivid Experiment](vividexp/) by Doomsday** | **[Contrast](contrast/) by Oxygene** | **[You Am I You Am The Robot](robot/) by Orange** |
 | ![Vivid Experiment remake](docs/images/vividexp.jpg) | ![Contrast remake](docs/images/contrast.jpg) | ![You Am I You Am The Robot remake](docs/images/robot.jpg) |
-| **[Hyperventilation](hyper/) by Byterapers Inc** | | |
-| ![Hyperventilation remake](docs/images/hyper.jpg) | | |
+| **[Hyperventilation](hyper/) by Byterapers Inc** | **[Fashion](fashion/) by Logic Design** | |
+| ![Hyperventilation remake](docs/images/hyper.jpg) | ![Fashion remake](docs/images/fashion.jpg) | |
 
 ## The demos
 
@@ -52,6 +52,7 @@ meets clone, 320×200 in true colour).
 | [**Contrast**](contrast/) | Oxygene | Saturne Party '96, April 1996 | PC demo, winner of the PC demo competition | [remake](contrast/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn logo, names, greetings and pictures and upscaled textures |
 | [**You Am I You Am The Robot**](robot/) | Orange | The Gathering '96, April 1996 | 64k intro, winner of the PC 64k intro competition | [remake](robot/remake/), ported from the executable routine by routine and checked against an emulator capture, with a redrawn font and logo and an upscaled texture |
 | [**Hyperventilation**](hyper/) | Byterapers Inc | Remedy '98, June 1998 | PC demo, 2nd in the PC demo competition | [remake](hyper/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn photos, a painting, titles and names and upscaled textures |
+| [**Fashion**](fashion/) | Logic Design | X'96, April 1996 | PC demo, winner of the PC demo competition | [remake](fashion/remake/), ported from the executable routine by routine and checked against an emulator capture, with redrawn pictures and lettering and upscaled textures |
 
 303 and Paper were coded by Statix, with music by Vic of Acme. JIZZ was coded by Jace, with music by Probe and a
 vector engine by Nix. STARS was coded by KARL and BARTi, with pictures by RA and music by Groo. DOPE was coded by
@@ -161,6 +162,7 @@ dune, font and graphics by der piipo, the player by Phantom (Oskari Tammelin), t
 *Contrast* is by Oxygene: code by Oxbab, 3D graphics by Spiral and Mon, pictures by Mon, music by Clawz of Impact, the MIDAS Sound System by Sahara Surfers, DOS/4GW by Rational Systems.
 *You Am I You Am The Robot* is by Orange: code and music by dune, graphics by der piipo, project management by lemming, the player by Phantom (Oskari Tammelin), PMODE by Tran.
 *Hyperventilation* is by Byterapers Inc: code by Mr.Sex and Gurdan, graphics by Mistral, Mike and Jate, music by Yolk and Legend of CNCD, the MIDAS Sound System by Sahara Surfers, PMODE/W by Daredevil and Tran; it shows photographs of ABBA.
+*Fashion* is by Logic Design: code by Jace and Balance, graphics by Danny and Lowlife, music by Jenkins and Rogue, PMODE by Tran.
 The originals and everything in them
 remain theirs; the redrawn pictures are derived from their artists' work and stay under the same non-commercial
 terms. This project is a non-commercial tribute, not affiliated with them. See

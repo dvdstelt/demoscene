@@ -1,0 +1,3 @@
+# A check of part 13
+
+- `p13.py [--frames CAPTURE] [--out DIR] [N ...]`: part 13's drawn frames in integers, as the program makes them (path, the blend of the two meshes, environment map, background, counter, splinters), on top of `models/engine/engine.py`, compared with a capture: it prints the pixels (of 64,000) that differ. With the preview `dump/p/p13.*`: 0 to 50 in most frames, 200 to 500 where the wasp is close to the viewer or the splinters are together. `--key old` uses a face's sort key without the extra z1 / 16 (notes-p13.md, "Faces"): more pixels differ in every frame with the wasp near the shaft (frame 905: 26 instead of 1, frame 400: 268 instead of 196).

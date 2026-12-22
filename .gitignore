@@ -18,6 +18,7 @@ vividexp-remake
 contrast-remake
 robot-remake
 hyper-remake
+fashion-remake
 test_music
 jizz-texdump
 jizz-textest
@@ -153,6 +154,22 @@ hyper/re/models/**/*.png
 hyper/re/models/**/*.wav
 hyper/re/models/**/runs/
 hyper/re/models/**/dump/
+fashion/re/symposium-beta/
+fashion/re/*.bin
+fashion/re/*.log
+fashion/re/*.jpg
+fashion/re/*.script
+fashion/re/*.clock
+fashion/re/dump/
+fashion/re/snaps*/
+fashion/re/unpacked/
+fashion/re/art-raw/
+fashion/re/models/**/*.npy
+fashion/re/models/**/*.jpg
+fashion/re/models/**/*.png
+fashion/re/models/**/*.wav
+fashion/re/models/**/runs/
+fashion/re/models/**/dump/
 
 # Media: videos go to YouTube, audio renders stay local
 *.mp4
