@@ -409,6 +409,18 @@ def level_text(red):
     return np.repeat(g[..., None], 3, axis=2)
 
 
+def near_original(name, w, h, reach=3):
+    """1 where the original has a pixel within `reach` pixels, else 0, at w x h: in a stacked group the end of a letter can
+    reach into the next picture."""
+    a = np.pad(load_original(name)[1] > 0, reach)
+    near = np.zeros_like(a)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            near |= np.roll(a, (dy, dx), (0, 1))
+    near = near[reach:-reach, reach:-reach]
+    return np.asarray(Image.fromarray(near.astype(np.uint8) * 255).resize((w, h), Image.NEAREST)) / 255.0
+
+
 def write_redraw(name, red, p, W, H, out_path=None, art=ART, patch=None):
     """The redraw resampled to cover the original's frame, at the redraw's own resolution; lettering as a grey
     coverage mask."""
@@ -419,6 +431,7 @@ def write_redraw(name, red, p, W, H, out_path=None, art=ART, patch=None):
     out = render(img, (ow, oh), p, (W / ow, H / oh), tuple(int(c) for c in background(name)))
     if keyed(name):
         c, al = unmix(np.asarray(out, np.float64), KEY, s.get('key_t', 0.0))
+        al = al * near_original(name, ow, oh)
         c = despill_bleed(c, al)
         out = Image.fromarray(np.clip(np.round(np.concatenate([c, al[..., None] * 255.0], axis=2)), 0, 255)
                               .astype(np.uint8), 'RGBA')
