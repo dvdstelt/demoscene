@@ -84,7 +84,7 @@ Empty: the part does not have the routine; `*`: other instructions in it (a vari
 
 ## The beta
 
-`fashion/re/symposium-beta/` (git-ignored) is the version shown at Symposium '96, two weeks earlier; its FASHION.DOC calls it a beta. It is the same demo: the same parts in the same order. The differences:
+`fashion/re/symposium-beta/` (git-ignored) is the version shown at Symposium '96 in Germany (5 to 8 April 1996), where it came second; its FASHION.DOC calls it a beta and promises a final version. That is the release: it was shown at X'96 in the Netherlands on the same weekend (6 to 9 April) and its FASHION.EXE is dated 6 April. It is the same demo: the same parts in the same order. The differences:
 
 | what | release | beta |
 |---|---|---|

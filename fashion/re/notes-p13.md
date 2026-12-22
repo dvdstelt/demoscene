@@ -80,7 +80,7 @@ counter k = (k + 1) & 7;  copy shaft picture k
 
 So it starts at x = 243 with shaft picture 1 and level 249 and is at full light from x = 279. A new shaft picture every frame (without dt): the fan passes 70 pictures per second, a loop of 0.114 s.
 
-**The counter** (0x2a52e, 0x2a4ed) is a joke of the demo: it counts nothing. The number is a constant, 23,807, put in at key 6 (x = 363); the wasp has 1,974 faces. It is hidden as long as the number, taken without a sign, is above 0x10000: at first by the start value 0x21c84601, at the end because it has become negative. It starts to run down in the frame after key 15 (x = 906) by 10, 17, 24, .. 416 and then by 416 per frame; 00008 (x = 992) is the last value shown. Five digits with leading zeros at (16 + 15 i, 176), the word at (99, 176); behind the wasp, in front of the shaft.
+**The counter** (0x2a52e, 0x2a4ed) is a joke of the demo: it counts nothing. The number is a constant, 23,807, put in at key 6 (x = 363); the wasp has 1,974 faces. NoooN's STARS (Assembly '95) shows "23806 faces" during its bee: Fashion's insect claims one more. It is hidden as long as the number, taken without a sign, is above 0x10000: at first by the start value 0x21c84601, at the end because it has become negative. It starts to run down in the frame after key 15 (x = 906) by 10, 17, 24, .. 416 and then by 416 per frame; 00008 (x = 992) is the last value shown. Five digits with leading zeros at (16 + 15 i, 176), the word at (99, 176); behind the wasp, in front of the shaft.
 
 **Splinters** (0x2a93a): [0x2981c] of them fly, 1 at first and one more after every frame, up to 68. For each, once per frame:
 
