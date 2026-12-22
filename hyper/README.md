@@ -18,6 +18,7 @@ Links: [pouet.net](https://www.pouet.net/prod.php?which=309) · [demozoo](https:
 | [`re/`](re/) | The reverse-engineering notes for every routine, the unpacker, the emulator harness and the scripts the agents used to check their models. |
 | [`original/`](original/) | The original release, as it is in its scene.org zip. |
 | [`docs/making-of.md`](docs/making-of.md) | How the remake was made, and the decisions taken on the way. |
+| [`docs/techniques.md`](docs/techniques.md) | What Byterapers achieved in 1998 and how: the script on the song, the layer over the parts, the true-colour 3D engine, the TV sets that show the demo itself. |
 
 ## Run it
 
