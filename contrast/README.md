@@ -18,6 +18,7 @@ Links: [pouet.net](https://www.pouet.net/prod.php?which=72) · [demozoo](https:/
 | [`re/`](re/) | The reverse-engineering notes for every routine, the unpacker, the emulator harness and the scripts the agents used to check their models. |
 | [`original/`](original/) | The original release, as it is in its scene.org zip. |
 | [`docs/making-of.md`](docs/making-of.md) | How the remake was made, and the decisions taken on the way. |
+| [`docs/techniques.md`](docs/techniques.md) | What Oxygene achieved in 1996 and how: the sync cues in the module, the tunnel from one table, the added blobs, the ball objects with a depth buffer. |
 
 ## Run it
 

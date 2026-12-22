@@ -22,6 +22,7 @@ A 4K video of the remake is coming to YouTube.
 | [`re/`](re/) | The reverse-engineering notes for every routine, the unpacker, the emulator harness and the scripts that check the models. |
 | [`original/`](original/) | The original release, as it is in `korso100.zip`. |
 | [`docs/making-of.md`](docs/making-of.md) | How the remake was made, and the decisions taken on the way. |
+| [`docs/techniques.md`](docs/techniques.md) | What Orange achieved in 64 KB in 1996 and how: the fractal particle cloud, the tunnels without a texture, the voxel landscape, the embossed logo. |
 
 ## Run it
 
