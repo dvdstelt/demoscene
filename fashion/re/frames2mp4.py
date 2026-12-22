@@ -3,10 +3,10 @@
 usage: python3 frames2mp4.py full.frames out.mp4 [--from SEC] [--to SEC] [--all] [--size 960x720]
                              [--vcodec "-c:v libopenh264 -b:v 12M"]
 
-Every record is one screen refresh, at 70.086 Hz except where the picture runs in the 640x480 mode (59.94 Hz). The video
+Every record is one screen refresh, at 70.086 Hz except in the 640x480 mode (59.94 Hz) and the 320x256 mode (57.64 Hz). The video
 has a constant 70.086 frames per second and shows at each of its frames the refresh that is on screen then, at 4:3 whatever
-the mode. It starts where the remake's time 0 is: the start of the first part. --from / --to are seconds relative to
-that; --all starts at program start.
+the mode. It starts where the remake's time 0 is: the music player's first interrupt, 0.438 s after the program's start.
+--from / --to are seconds relative to that; --all starts at program start.
 """
 import argparse
 import bisect
@@ -19,6 +19,7 @@ from PIL import Image
 from sheet import open_frames, rgb, read_ticks
 
 FPS = 25175000 / (800 * 449)
+MUSIC_START = 0.438075          # program time (s) of the remake's time 0 (Soundtrack::kProgramStart in remake/src/music.h)
 
 ap = argparse.ArgumentParser()
 ap.add_argument('frames')
@@ -33,8 +34,7 @@ a = ap.parse_args()
 frames = open_frames(a.frames)
 ticks = read_ticks(a.frames.rsplit('.', 1)[0] + '.ticks')
 times = [float(t[1]) for t in ticks][:len(frames)]
-first = next(k for k, t in enumerate(ticks) if t[6] != 'init')
-base = 0.0 if a.all else times[first]
+base = 0.0 if a.all else MUSIC_START
 t0, t1 = base + a.t0, min(base + a.t1, times[-1])
 w, h = (int(x) for x in a.size.split('x'))
 cmd = (['flatpak-spawn', '--host'] if shutil.which('ffmpeg') is None else []) + [
