@@ -206,7 +206,7 @@ The program's timer counts whole interrupts, so its shards sometimes stand still
 - `models/p04-p06/part04.py` against the capture, every 100th of its 1598 frames: 380 to 3,360 of the 64,000 pixels differ, by at most 0.03 levels on average over the picture and 11 in one pixel; the name shown is always right.
 - `part06.py`, every 43rd of its 602 frames: 75 to 1,090 pixels differ, by at most 0.015 levels on average and 25 in one pixel.
 - `check06.py` (the remake against the model's whole frames; the mean difference of 0..255 colour values, averaged down to 320x200): 3.7 in frame 1, 10 to 13 while all shards fly, 4.4 in frame 500; the frames before and after are worse (13.7 to 20 while all shards fly), and so are shifts by a pixel up, down or to the right; a pixel to the left is the same within 0.1 in frames 200, 300 and 440 and worse in the others. The mean brightness is 0.5 to 4 % below the model's until the shards leave (39.2 against 40.0 in frame 20), 9.4 against 10.3 in frame 500.
-- `remake/tools/compare.py --score`: part 04 0.3 to 2.8 over its whole length; part 05 0 to 5.8; the bars 3.6 to 6.1; the shards up to 16 (torn records).
+- `remake/tools/compare.py --score`: part 04 0.3 to 2.8 over its whole length; part 05 0 to 5.8; the bars 3.6 to 6.1; the shards 7 to 21 (torn records, and older copies that stay sharp).
 
 # Pictures
 
