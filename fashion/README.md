@@ -8,7 +8,7 @@
 
 It opens with the group's emblem in metal, which flies in with a pink plate and comes to rest over the name. The credits come and go in red metal letters on a slow, dark smear. A painted girl in a tall hat appears, black bars wipe her away, and teal shards rush at the viewer. Then follow a turning lump that grows hairs as it moves, three coloured lights that melt into each other, a metal head that grows spikes and breaks in two, and a lump of rock with the colour of skin. After a painting in 640×480 the demo looks around inside an object as if under water, zooms into a photograph of a pair of boots and flies through a tube that never keeps its shape. A golden wasp with "23807 faces" flies through a shaft into a turning fan, and splinters of a picture come out. The last part is a flight through a round room with a wooden wheel under its ceiling. At the end a small boy in a very large sweater blinks, sinks into it and falls over, and the title appears: "Fashion for men by Logic Design".
 
-Two of its pictures, the painting before part 11 and the picture at the end of part 13, show painted nude figures.
+Two of its pictures, the painting before part 11 and the picture at the end of part 13, show painted nude figures. `--censor` shows both as a coarse mosaic, for a video that is to be published.
 
 Links: [pouet.net](https://www.pouet.net/prod.php?which=73) · [demozoo](https://demozoo.org/productions/91/) · [X'96 on pouet.net](https://www.pouet.net/party.php?which=50&when=1996) · [scene.org download](https://files.scene.org/view/demos/groups/logic_design/fashion.zip)
 

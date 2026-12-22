@@ -40,7 +40,8 @@ A new demo gets all three videos without a change to the script if its program i
 `re/frames2mp4.py` takes `full.frames OUT --size WxH --vcodec "..."` and starts at the remake's time 0. The script's
 small tables (`remake_bin`, `remake_range`, `remake_options`, `capture_args`) hold the exceptions: 303's program is
 `acme303`, Paper's `--video` counts 70 Hz ticks, Vivid Experiment's videos cover the nude parts of its pictures with a
-mosaic (`--censor`; its comparison video shows the capture as it is), and DOPE's converter counts program time.
+mosaic (`--censor`; its comparison video shows the capture as it is), Fashion's show two whole pictures as a mosaic in
+the same way, and DOPE's converter counts program time.
 
 By hand, every remake renders a video itself:
 

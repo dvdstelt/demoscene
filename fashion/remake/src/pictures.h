@@ -5,6 +5,8 @@
 // (fashion/remake/art/<name>.png; AGENTS.md "Redrawn pictures"), the scenes draw the redraw instead. The textures and maps
 // that the parts read through the engine have 4x upscales instead (art/tex_<name>.jpg in colour, art/tex_<name>.png as
 // 16-bit levels; tools/upscale_art.py), which keep every texel where it is. --original-art turns both off.
+// The two pictures with nude figures always have the original's pixels; --censor shows them as a coarse mosaic, for a video
+// that is to be published.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -23,7 +25,7 @@ Image coloursOf(std::span<const uint8_t> pixels, int w, int h, const Palette& pa
 
 class PictureStore {
 public:
-    void init(std::string artDir, bool useArt);
+    void init(std::string artDir, bool useArt, bool censor);
     bool useArt() const { return useArt_; }
 
     // A texture in its colours: the upscale art/tex_<name>.jpg, or the original's pixels through the palette; linear,
@@ -34,6 +36,10 @@ public:
     // ... always the original's pixels.
     const Texture& original(const std::string& name, std::span<const uint8_t> pixels, int w, int h, const Palette& palette,
                             bool repeat);
+    // A picture with nude figures, or a part of one: the original's pixels, or with --censor their mosaic, all over, in cells
+    // of `cell` x `cell` pixels. (x0, y0) is where in the grid of cells the first pixel is, so that parts of one picture agree.
+    const Texture& nude(const std::string& name, std::span<const uint8_t> pixels, int w, int h, const Palette& palette, int cell,
+                        int x0, int y0);
     // The redraw art/<name>.png as an RGBA8 texture, linear and mipmapped (nullptr when art is off or there is none).
     const Texture* redraw(const std::string& name);
 
@@ -51,7 +57,7 @@ public:
 
 private:
     std::string artDir_;
-    bool useArt_ = true;
+    bool useArt_ = true, censor_ = false;
     std::map<std::string, std::unique_ptr<Texture>> originals_, redraws_, upscaleTex_;
     std::map<std::string, std::shared_future<Image>> decoding_;    // the PNGs being decoded, from init() on
     std::map<std::string, std::shared_future<Upscale>> upscales_;

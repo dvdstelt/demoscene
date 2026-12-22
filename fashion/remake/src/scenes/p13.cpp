@@ -28,6 +28,7 @@ constexpr uint32_t kShardVerts = 0x1f81c, kShardOutput = 0x1fce4, kShardFaces = 
 
 constexpr uint32_t kGold = 0x2ae88, kGoldPalette = 0x2ad08, kGlass = 0x37c28, kGlassPalette = 0x373c8;
 constexpr uint32_t kPicture = 0x4b788, kPicturePalette = 0x4b488, kShaft = 0x5fa88, kShaftPalette = 0x5f788, kFont = 0xdca88;
+constexpr int kMosaic = 16, kGlassX = 32, kGlassY = 6;           // --censor: 20 x 16 cells; where in the picture the glass is
 constexpr int kGlassSize = 240, kGlassRows2 = 195;             // the second copy of the glass texture is 195 rows high
 constexpr int kFontW = 212, kFontH = 16, kDigitW = 15, kWordW = 62, kWord = 10;
 constexpr float kFontPeak = 43.0f / 63.0f;                     // the letters' full colour: less is the edge's coverage
@@ -104,11 +105,12 @@ public:
                                              shaft, false);
         gold_ = &c.pictures->colours("p13_gold", p.bytes(kGold, 256 * 195), 256, 195,
                                      readPalette(p.bytes(kGoldPalette, 64 * 3), 128), false);
-        // the picture at the end and the splinters' texture, which is cut from it: always the original's pixels, filtered
-        glass_ = &c.pictures->original("p13_glass", crop(p, kGlass, 320, kGlassSize, kGlassSize), kGlassSize, kGlassSize,
-                                       readPalette(p.bytes(kGlassPalette, 64 * 3), 192), false);
-        picture_ = &c.pictures->original("p13_picture", p.bytes(kPicture, 320 * 256), 320, 256,
-                                         readPalette(p.bytes(kPicturePalette, 768)), false);
+        // the picture at the end shows a nude figure, and the splinters' texture is cut from it: always the original's pixels,
+        // filtered, or their mosaic with --censor, in the same cells for both
+        glass_ = &c.pictures->nude("p13_glass", crop(p, kGlass, 320, kGlassSize, kGlassSize), kGlassSize, kGlassSize,
+                                   readPalette(p.bytes(kGlassPalette, 64 * 3), 192), kMosaic, kGlassX, kGlassY);
+        picture_ = &c.pictures->nude("p13_picture", p.bytes(kPicture, 320 * 256), 320, 256,
+                                     readPalette(p.bytes(kPicturePalette, 768)), kMosaic, 0, 0);
         font_ = c.pictures->redraw("p13_font");
         if (!font_) font_ = &c.pictures->original("p13_font", p.bytes(kFont, kFontW * kFontH), kFontW, kFontH, shaft, false);
         shader_.build(painterVS(), kFS, "p13");

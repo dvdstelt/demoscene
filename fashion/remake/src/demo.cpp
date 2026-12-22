@@ -202,7 +202,7 @@ bool Demo::init(const FashionExe& exe, const Soundtrack& music, int w, int h, co
         if (err) *err = "shader build failed";
         return false;
     }
-    pictures_.init(o.artDir, o.art);
+    pictures_.init(o.artDir, o.art, o.censor);
     resize(w, h);
     // every registered scene is created and initialised up front (the original's precalc)
     for (auto& [name, factory] : sceneRegistry()) {

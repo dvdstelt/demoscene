@@ -21,6 +21,7 @@ constexpr uint32_t kWaves = 0x12a10, kBoots = 0x1f010;
 
 // the painting: 640x512 pixels, of which the 640x480 mode shows the lines 25 .. 504
 constexpr int kPaintingW = 640, kPaintingH = 512, kFirstLine = 25, kLines = 480;
+constexpr int kMosaic = 32;                                // --censor: 20 x 15 cells on the screen
 constexpr double kSvgaFrame = kRefreshHz / kSvgaHz;        // r per refresh of the 640x480 mode
 constexpr double kSvgaStart = 6.09;                        // from main's call of "sys" to the mode's first refresh (capture)
 constexpr double kFadeOutFrames = 249;                     // level 0 .. 248 of 256 are seen, then the mode changes
@@ -77,9 +78,9 @@ public:
         const auto dac = p.bytes(kLevelPalette, 64 * 3);
         for (size_t i = 0; i < 64; i++) ramp[i] = Vec3(dac[i * 3], dac[i * 3 + 1], dac[i * 3 + 2]) * (1.0f / 63.0f);
         createPaletteTexture(ramp_, ramp);
-        // the painting is always shown with its original pixels: it has no redraw
-        painting_ = &c.pictures->original("sys_picture", c.exe->file(2), kPaintingW, kPaintingH,
-                                          readPalette(p.bytes(kPaintingPalette, 768)), false);
+        // the painting shows nude figures: it has no redraw, only the original's pixels, or their mosaic with --censor
+        painting_ = &c.pictures->nude("sys_picture", c.exe->file(2), kPaintingW, kPaintingH,
+                                      readPalette(p.bytes(kPaintingPalette, 768)), kMosaic, 0, kMosaic - kFirstLine % kMosaic);
         const auto boots = p.bytes(kBoots, 320 * 200);
         const Palette bootsPalette = readPalette(p.bytes(kBootsPalette, 768));
         boots_ = c.pictures->redraw("p11_boots");

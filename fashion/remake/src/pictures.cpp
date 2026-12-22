@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -47,6 +48,22 @@ PictureStore::Upscale decodeUpscale(const std::string& path, bool level) {
     u.h = h;
     return u;
 }
+
+// Every cell of the grid in its mean colour; the picture's first pixel is at (x0, y0) of the grid.
+void makeMosaic(Image& im, int cell, int x0, int y0) {
+    for (int top = -(y0 % cell); top < im.h; top += cell)
+        for (int left = -(x0 % cell); left < im.w; left += cell) {
+            const int y1 = std::min(top + cell, im.h), x1 = std::min(left + cell, im.w);
+            uint32_t sum[4] = {}, n = 0;
+            for (int y = std::max(top, 0); y < y1; y++)
+                for (int x = std::max(left, 0); x < x1; x++, n++)
+                    for (size_t k = 0; k < 4; k++) sum[k] += im.rgba[(size_t(y) * size_t(im.w) + size_t(x)) * 4 + k];
+            for (int y = std::max(top, 0); y < y1; y++)
+                for (int x = std::max(left, 0); x < x1; x++)
+                    for (size_t k = 0; k < 4; k++)
+                        im.rgba[(size_t(y) * size_t(im.w) + size_t(x)) * 4 + k] = uint8_t((sum[k] + n / 2) / n);
+        }
+}
 }  // namespace
 
 Palette readPalette(std::span<const uint8_t> dac, int first) {
@@ -69,7 +86,8 @@ Image coloursOf(std::span<const uint8_t> pixels, int w, int h, const Palette& pa
     return im;
 }
 
-void PictureStore::init(std::string artDir, bool useArt) {
+void PictureStore::init(std::string artDir, bool useArt, bool censor) {
+    censor_ = censor;
     artDir_ = std::move(artDir);
     useArt_ = useArt && !artDir_.empty();
     decoding_.clear();
@@ -108,6 +126,18 @@ const Texture& PictureStore::original(const std::string& name, std::span<const u
         t->create(coloursOf(pixels, w, h, palette), repeat, true);
     }
     t->setRepeat(repeat);
+    return *t;
+}
+
+const Texture& PictureStore::nude(const std::string& name, std::span<const uint8_t> pixels, int w, int h, const Palette& palette,
+                                  int cell, int x0, int y0) {
+    auto& t = originals_[name];
+    if (!t) {
+        Image im = coloursOf(pixels, w, h, palette);
+        if (censor_) makeMosaic(im, cell, x0, y0);
+        t = std::make_unique<Texture>();
+        t->create(im, false, true);
+    }
     return *t;
 }
 

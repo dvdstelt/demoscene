@@ -450,6 +450,7 @@ and music, rendered at any resolution in true colour instead of 320x200 in 256 c
   --loop            restart at the end
   --info            show the time, music position and part in the window title
   --original-art    show the original pixels instead of the redrawn pictures
+  --censor          show the two pictures with nude figures as a coarse mosaic
   --exe FILE        the original FASHION.EXE
   --art DIR         the folder with the redrawn pictures"
 else

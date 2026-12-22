@@ -19,10 +19,10 @@ A part's addresses are near pointers in that part, main's are near pointers in m
 The program looks for `FASHION.EXE` next to itself, in its parent folders, in the current folder and its parents, and in an `original` folder in any of those, so `fashion/original/` is found from the build folder. Or pass `--exe FILE`. The redraws are found the same way in an `art` folder (`fashion/remake/art`); or pass `--art DIR`.
 
 ```
-fashion-remake [--window] [--size 1280x960] [--start SECONDS] [--ss 2] [--loop] [--info] [--original-art]
+fashion-remake [--window] [--size 1280x960] [--start SECONDS] [--ss 2] [--loop] [--info] [--original-art] [--censor]
 ```
 
-Keys: `Esc` quit, `Space` pause, `←/→` seek ±5 s, `↓/↑` seek ±30 s, `F`/`F11` toggle fullscreen. `--ss 2` renders at twice the resolution and downsamples. `--info` shows the time, music position and part in the title bar. `--original-art` shows the original pixels instead of the redraws and the upscales.
+Keys: `Esc` quit, `Space` pause, `←/→` seek ±5 s, `↓/↑` seek ±30 s, `F`/`F11` toggle fullscreen. `--ss 2` renders at twice the resolution and downsamples. `--info` shows the time, music position and part in the title bar. `--original-art` shows the original pixels instead of the redraws and the upscales. `--censor` shows the two pictures with nude figures as a coarse mosaic, for a video that is to be published (`scripts/render-videos.sh` uses it).
 
 Offline: `--wav out.wav` writes the soundtrack; `--shots 10,62.5 --shotdir DIR --shotsize WxH` writes the frames at those music times (seconds) to PNG; `--video out.mp4 [--from T0 --to T1] [--fps 60] [--shotsize WxH]` renders the whole demo (or a range) with sound through `ffmpeg`; `--bench T0,T1 --shotsize WxH` reports the time per frame.
 
@@ -74,7 +74,7 @@ Every routine was decompiled, modelled in Python and checked against the origina
 - **Screen modes.** The original changes its mode from part to part: 320×200, 320×133, 320×400 in cells of four pixels, 320×256 at 57.6 Hz, and 640×480 at 59.9 Hz for the painting. All fill a 4:3 screen, and the remake draws every part at the output's resolution over the same 4:3 frame.
 - **3D.** The parts share one engine: the remake evaluates its rotation, projection and environment coordinates in float, with anti-aliased edges and filtered textures. It keeps the original's order of drawing, which has no depth buffer and shows a farther face over a nearer one here and there, and its affine textures, which bend at the edges of the faces of part 14's floor.
 - **Feedback (parts 04, 06, 07, 08 and 11).** Levels are mixed in float at the output's resolution or close to it, and the palette comes last. The mean loss of the original's rounding is taken off, because it makes the picture darker or moves its colour. Parts 07 and 08 take three steps per refresh, part 06 draws the last 15 pictures as shapes.
-- **Pictures and textures.** The hand-drawn pictures have redraws and the textures 4× upscales (`art/README.md`). The painting before part 11 and the picture at the end of part 13 show nude figures; they always have their original pixels, filtered.
+- **Pictures and textures.** The hand-drawn pictures have redraws and the textures 4× upscales (`art/README.md`). The painting before part 11 and the picture at the end of part 13 show nude figures; they always have their original pixels, filtered. With `--censor` they are a mosaic all over, 20 × 15 and 20 × 16 cells, and so are the splinters of part 13, whose texture is cut from the second picture.
 
 Speed: start-up takes about 0.6 s, with the soundtrack and all pictures. On a laptop's integrated graphics (Intel Iris Xe) a frame of 2560×1920 takes 3 to 5 ms in most parts and 7 ms in part 06 (medians); no part comes above 11 ms in 95 % of its frames. After a seek into parts 04, 07, 08 or 11 the first frame takes 0.05 to 0.2 s, because the feedback is replayed.
 

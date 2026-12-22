@@ -158,6 +158,7 @@ public:
     struct Options {
         std::string artDir;   // the redraws and upscales (empty: none)
         bool art = true;      // false: --original-art
+        bool censor = false;  // --censor: the pictures with nude figures as a mosaic
     };
     bool init(const FashionExe& exe, const Soundtrack& music, int w, int h, const Options& o, std::string* err);
     void resize(int w, int h);
