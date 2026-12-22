@@ -440,8 +440,7 @@ elif [ "$demo" = fashion ]; then
     title="Fashion by Logic Design - high resolution remake for $platform"
     about='A re-implementation of "Fashion", the PC demo by Logic Design (code Jace and Balance, graphics Danny and
 Lowlife, music Jenkins and Rogue) that won the PC demo competition at X'"'"'96. It plays the original'"'"'s effects, timing
-and music, rendered at any resolution in true colour instead of 320x200 in 256 colours. Three stretches, 52 seconds
-from 1:29 on, are not ported yet: a plain panel shows there while the music plays on.'
+and music, rendered at any resolution in true colour instead of 320x200 in 256 colours.'
     zipfile=fashion.zip
     needed="FASHION.EXE (2,113,053 bytes)"
     options="  --window          run in a window instead of fullscreen

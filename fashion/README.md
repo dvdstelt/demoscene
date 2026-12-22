@@ -16,15 +16,11 @@ Links: [pouet.net](https://www.pouet.net/prod.php?which=73) · [demozoo](https:/
 
 | folder | what it is |
 |---|---|
-| [`remake/`](remake/) | The remake: ported part by part from the decompiled executable and checked against the original running in an emulator. **Not finished**: see below. |
+| [`remake/`](remake/) | The remake: ported part by part from the decompiled executable and checked against the original running in an emulator. |
 | [`re/`](re/) | The reverse-engineering notes for every routine, the unpacker, the emulator harness and the scripts that check the notes. |
 | [`original/`](original/) | The original release, as it is in its scene.org zip. |
 | [`docs/making-of.md`](docs/making-of.md) | How the remake was made, and the decisions taken on the way. |
 | [`docs/techniques.md`](docs/techniques.md) | How the original did it: the techniques behind the demo, and what the scene said about it. |
-
-## What is missing
-
-Three stretches are not ported yet: the painting in 640×480 (part "sys"), the inside view with the boots (part 11) and the tube (part 12). They are the 52 seconds from 89.4 s to 141.9 s. The remake shows a plain panel with the part's name there, and the music plays on. Everything before and after is finished.
 
 ## Run it
 
@@ -41,7 +37,7 @@ The remake reads everything from `FASHION.EXE`: it unpacks the main program and 
 
 *The original (left, captured in the emulator) and the remake (right), at the same moments.*
 
-The finished parts run the original's routines, ported one by one from the decompiled executable and compared with a capture of the original running in an emulator, one frame per screen refresh. Every part starts at the time at which it starts in the capture, and follows the same music positions from there. [`remake/README.md`](remake/README.md) lists the known differences.
+The parts run the original's routines, ported one by one from the decompiled executable and compared with a capture of the original running in an emulator, one frame per screen refresh. Every part starts at the time at which it starts in the capture, and follows the same music positions from there. [`remake/README.md`](remake/README.md) lists the known differences.
 
 ## Versions
 

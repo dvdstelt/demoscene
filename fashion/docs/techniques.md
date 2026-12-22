@@ -44,7 +44,7 @@ Five parts never draw a clean picture. They mix the new one with the one before,
 - **Part 06** enlarges the old picture by 8/7 in every frame, around a centre that moves. Every shard becomes a row of growing copies of itself.
 - **Part 07** adds one quarter of the new picture to three quarters of the old. The object's texture is plain noise. As the object turns, the mix draws the noise out along the movement, and the lump grows hair ([`../re/notes-p07-p08.md`](../re/notes-p07-p08.md)).
 - **Part 08** does the same with one eighth and an enlargement: streams of light from three spiky objects.
-- **Part 11** is seen from inside an object, with the trail of part 07.
+- **Part 11** is seen from inside an object, with the trail of part 07. The texture is a picture of light on water, so the walls shimmer as the object turns, and the trail makes them soft ([`../re/notes-p11-p12.md`](../re/notes-p11-p12.md)).
 
 All of it is done on palette indices, four pixels in one 32-bit addition. That works because the palettes of these parts are ramps, where the mean of two numbers is the mean of two colours.
 
@@ -64,12 +64,11 @@ The joke goes on. The wasp flies into a turning fan, the counter runs down to ze
 
 - **The shards of part 06** have normals with an odd component, so the lookup in the table of squares reads half of one number and half of the next. The result is a constant that is wrong for every shard, and it decides their colour.
 - **The still pictures of the room** in part 14 have angles that add up from one to the next, and to the camera's place. The code says "add" where "mov" was meant, by all signs. The pictures look chosen, and perhaps they were, after the fact.
-- **The tube of part 12** adds two textures, a glow and clouds. The object has no texture coordinates of its own, so the clouds give one single texel.
+- **The tube of part 12** adds two textures, a glow and clouds. The object has no texture coordinates of its own, so the clouds give one single texel, and all that they do is to make the glow one level brighter.
 - **Left over from the making:** in part 07 some keys still print the object's angles, and part 13 adds a wobble whose three angles are all zero.
 
 ## Not verified
 
-- **Parts 11 and 12.** The remake does not have them yet. What this page says about them comes from reading their code and data, without a model that was compared with the capture.
 - **The Party 1995.** pouët lists the demo as disqualified there, and fractalgp wrote in 2001 that there was no real reason for it. The documentation only says that it was not finished in time.
 - **What came after.** A Jace and a Nix made [JIZZ](../../jizz/docs/techniques.md) for The Black Lotus in 1997, and Logic Design's member list has both names. fractalgp wrote on pouët that the group was about to join The Black Lotus's PC team. Neither release says that they are the same people.
 - **Who wrote what.** Nothing in the code says which of the two coders wrote which part. A message in the player names Balance.

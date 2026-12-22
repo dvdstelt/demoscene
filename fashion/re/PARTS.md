@@ -47,6 +47,9 @@ Order and row in hexadecimal; the program time is that of the row's tick.
 | 08 | 18:00, 19:2d | the first picture; the fade of the lights |
 | 09 | none | it runs by the timer from its call (notes-p09-p10.md) |
 | 10 | 24:00, 26:30 | the first picture; the object leaves |
+| 11 | 28:00, 2e:02 | the painting fades in; it fades out |
+| 11 | 37:20, 3a:08 | the inside view fades to black, and then the boots come; the zoom into them |
+| 12 | 3e:28 | the end of the part |
 | 13 | 3f:00, 46:30 | the first picture; the white flash |
 | 14 | 4b:00, 4d:03, 4e:03, 4f:03, 50:03, 60:00, 61:00 | the picture fades to black; three stills of the room; the flight; it ends in white; the boy's first picture has faded in |
 | the end | 61:20 (set by main) | the last note, after the pause |

@@ -22,7 +22,7 @@ A run of the whole demo takes hours, so short runs that skip the parts before a 
 
 The work was cut into scopes with a shared brief ([`re/BRIEF.md`](../re/BRIEF.md)) for the notes and another ([`re/PORT.md`](../re/PORT.md)) for the scenes: the engine, the music, and the parts in groups that belong together, such as 07 and 08, which are one idea in two forms. The framework is the one of Contrast and its predecessors: a clock in screen refreshes, render targets, the offline modes. The engine became `src/fashion/engine.*`.
 
-The painting before part 11, part 11 and part 12 were not finished and are still to do.
+Parts 11 and 12 came last. Both show an object from the inside, and there the perspective table's end becomes visible: everything nearer than its last entry gets the same scale. The shared engine did not need that for the other parts, where nothing that is drawn comes so close.
 
 What the models found, more than the reading did:
 
@@ -35,7 +35,7 @@ What the models found, more than the reading did:
 
 - **Clock.** The remake's time is the program's time in refreshes of mode 13h, as a fraction. Everything that the original steps by the timer or per frame is evaluated at that fraction. The parts that feed a picture into the next one step at the original's rate or a multiple of it, and are replayed from far enough back after a seek.
 - **Feedback in finer steps.** In parts 07 and 08 the old pictures are up to six pixels apart. In 320×200 they melt together, at a high resolution they are visible as copies. The remake takes three smaller steps per refresh, with weights that keep the average age of the picture.
-- **Levels first, palette last.** Where the original mixes palette indices, the remake mixes levels in float and looks the colour up at the end. The rounding down is not dropped: it makes the picture darker or moves its colour, so its average is taken off.
+- **Levels first, palette last.** Where the original mixes palette indices, the remake mixes levels in float and looks the colour up at the end. The rounding down is not dropped: it makes the picture darker or moves its colour, so its average is taken off. In part 11 that alone was wrong in the darkest places: the average pulled them down to black, where the integers stop at one. The remake has that floor too.
 - **Light from three lines.** Part 08 shows red, green and blue in lines of their own, which the eye adds up. The remake shows the sum. The lines add up as light and not as numbers in the palette, so the sum is made with a gamma of 2.2. An average of the capture's pixels is darker than both.
 - **Draw order.** The original has no depth buffer. It sorts faces and draws over, with errors where large faces cross. The remake sorts with the same key and has the same errors, because they are visible: at the wheel of part 14, for example.
 - **Quirks that stay.** Five splinters of part 13 are partly black, and one shows the whole picture squeezed. The wasp's path bends sharply at its keys. The counter says 23807.
