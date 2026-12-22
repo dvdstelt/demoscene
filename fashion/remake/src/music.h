@@ -19,13 +19,14 @@ struct Soundtrack {
     // Program time of music time 0, measured in the capture (its first `irq t` line in full.gus).
     static constexpr double kProgramStart = 0.438075;
 
-    // What main does to the player, in music time: the capture's program times minus kProgramStart.
+    // What main does to the player, in music time: the capture's program times (known to the refresh, 17 ms, and to the
+    // tick) minus kProgramStart.
     struct Cues {
         double begin = 0.5659 - kProgramStart;       // 0xdd3: main lets the player run and sets the first row 30 ticks later
-        double endPause = 221.892 - kProgramStart;     // 0x1ebc7, the end part: the player stops, its voices go on
-        double endPosition = 223.326 - kProgramStart;  // 0x1ed05: the next row is 0x20 of order 0x61
-        double endResume = 223.412 - kProgramStart;    // 0x1ed42: the player runs again
-        double stop = 231.418 - kProgramStart;         // 0xe93: main stops the music
+        double endPause = 221.880 - kProgramStart;     // 0x1ebc7, the end part: the player stops, its voices go on
+        double endPosition = 223.320 - kProgramStart;  // 0x1ed05: the next row is 0x20 of order 0x61
+        double endResume = 223.406 - kProgramStart;    // 0x1ed42: the player runs again
+        double stop = 231.430 - kProgramStart;         // 0xe93: main stops the music
     };
 
     int rate = 48000;
