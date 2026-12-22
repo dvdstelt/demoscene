@@ -39,7 +39,7 @@ Main (0xc41):
 
 ## The clocks
 
-- **The timer** (IRQ 0, 0x7e45) only counts [0x7ccd]. In the capture it runs once per screen refresh (70.09 Hz).
+- **The timer** (IRQ 0, 0x7e45) only counts [0x7ccd]. Main programs it with the count 0x4295 (0x603d), so it runs at 1193182 / 17045 = 70.002 Hz, a little slower than the screen (70.086 Hz): a part that draws a frame per refresh loses a tick in about 830 frames.
 - **The music**: GUS timer 2 (0x5e09) calls the player's tick 0x64e9. The position: [0x63fe] order, [0x63ff] row, [0x6404] speed, [0x6405] ticks left in the row. [0x5dff] = 1 stops the player.
 - **The parts** get far pointers to nothing of this but the addresses of [0x7ccd] and [0x63fe] (below), and wait for the vertical retrace once per frame.
 
@@ -66,10 +66,10 @@ Empty: the part does not have the routine; `*`: other instructions in it (a vari
 | boxCopy | 830b |  |  |  |  |  | 830b | e94e |  | 830d |  | 8473 |
 | divTable | a042 | 120b4 |  | 9e46 | 13310 | 9ebe | a042 | 13518 | f630 | a046 | 9ef4 | a1aa |
 | rotate | 10e10 | f6c0 |  | c5fc | 10490 | bc5c | 2c2ac | 1069c | d7f0 | 1bc20 | 207ac | 1dfb4 |
-| project | 110e4 | f994 |  | c8d0 | 10764* | bf30* | 2c580 | 10970 | dac4* | 1bef4 | 20a80 | 1e288 |
-| faces | 13bfc | 11d04 |  | d764 | 12f60 | ce08 | 31168 | 13168 | f280 | 1f2a4 | 25c6c | 248d8 |
+| project | 110e4 | f994 |  | c8d0 | 10764* | bf30* | 2c580 | 10970 | dac4* | 1bef4 | 20a80 | 1e288* |
+| faces | 13bfc | 11d04 |  | d764 | 12f60 | ce08 | 31168 | 13168 | f280 | 1f2a4 | 25c6c | 248d8* |
 | sort | 13eeb | 11ff3 |  | da53 | 1324f | d0f7 | 31457 | 13457 | f56f | 1f593 | 25f5b | 24bc7 |
-| triangle | 13fa8 | 12128 |  | db10 | 13350 | d1b4 | 31514 | 13558 | f7e0 |  | 26018 | 24c84 |
+| triangle | 13fa8 | 12128 |  | db10 | 13350 | d1b4 | 31514 | 13558 | f7e0 |  | 26018 | 24c84* |
 | envSetup | 166f8 | 14878 |  | 10260 | 15aa0 | f904 | 33c64 | 15ca8 | 11f30 | 228d8 | 28768 | 273d4 |
 | envMap | 16900 | 14a80 |  | 10468 | 15ca8 | fb0c | 33e6c | 15eb0 | 12138 | 22ae0 | 28970 | 275dc |
 | drawFaces | 1698c |  |  |  |  |  |  |  |  |  |  | af14 |

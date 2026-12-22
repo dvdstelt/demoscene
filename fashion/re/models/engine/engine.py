@@ -74,7 +74,8 @@ class Library:
             if o is None:
                 continue
             z = v[f, 2]
-            zavg = int(z[0] >> 1) + int(z[1] >> 2) + int(z[2] >> 2)
+            q = int(z[1] >> 2)                                    # added to z2 as well (0x13ea6)
+            zavg = int(z[0] >> 1) + q + ((q + int(z[2])) >> 2)
             if zavg < far or zavg > near:
                 continue
             vis.append((zavg, i) + o)
